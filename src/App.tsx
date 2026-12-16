@@ -4,27 +4,22 @@ import {
   Briefcase,
   Coins,
   Compass,
-  Crown,
   Dices,
-  Eye,
   Gavel,
   Gem,
   Gift,
   History,
   Lock,
-  MessageSquare,
   Mic,
   MicOff,
   Music2,
   Pause,
   Play,
   RotateCcw,
-  Settings,
   ShoppingBag,
   SkipBack,
   SkipForward,
   Smartphone,
-  Smile,
   Sparkles,
   Trophy,
   Volume2,
@@ -34,7 +29,6 @@ import { AuctionModal } from './components/AuctionModal';
 import { CardModal } from './components/CardModal';
 import { ChatPanel } from './components/ChatPanel';
 import { CompanionRobotHud } from './components/CompanionRobotHud';
-import { FriendsChatModal } from './components/FriendsChatModal';
 import { BoardParticleEvent, CashToast, GameBoard3D } from './components/GameBoard3D';
 import { MainMenu, PlayerSetupDraft } from './components/MainMenu';
 import { MatchRewardsModal } from './components/MatchRewardsModal';
@@ -43,16 +37,15 @@ import { PortfolioDrawer } from './components/PortfolioDrawer';
 import { ProfilesModal } from './components/ProfilesModal';
 import { PropertyModal } from './components/PropertyModal';
 import { RewardsHubModal, RewardsTabId } from './components/RewardsHubModal';
-import { SettingsModal } from './components/SettingsModal';
 import { SmartphoneOverlay } from './components/SmartphoneOverlay';
 import { TokenAvatar } from './components/TokenAvatar';
-import { TournamentsModal } from './components/TournamentsModal';
 import {
   ActivityRewardPayload,
   TunisianActivitiesModal,
 } from './components/TunisianActivitiesModal';
 import { TunisianEventModal } from './components/TunisianEventModal';
 import { VoiceChatBar } from './components/VoiceChatBar';
+import { VoiceStudioModal } from './components/VoiceStudioModal';
 import { WelcomeSplash } from './components/WelcomeSplash';
 import {
   MicPermissionStatus,
@@ -60,19 +53,16 @@ import {
   VoiceErrorCode,
 } from './lib/multiplayerClient';
 import {
-  buyOrEquipCosmeticApi,
   buyOrEquipSkinApi,
   claimAchievementReward,
   claimDailyLoginReward,
   claimMissionReward,
   claimSeasonTierApi,
-  claimWeeklyMissionReward,
   fetchLeaderboard,
   fetchProgression,
   getOrCreateDevicePlayerIdentity,
   openMysteryBoxApi,
   recordMatchResultApi,
-  recordTournamentWinApi,
   reportMissionEvent,
   spinLuckyWheel,
   syncProgressionProfile,
@@ -85,8 +75,7 @@ import { getSquareWorldConfig } from './data/squareWorlds';
 import {
   createInitialCoopMission,
   drawTunisianRandomEvent,
-  pickRobotQuip,
-  RobotEventKind,
+  getRobotComment,
   WELCOME_GREETING,
 } from './data/tunisianSystems';
 import { TOKEN_META, TRANSLATIONS } from './data/translations';
@@ -102,20 +91,18 @@ import {
   SpotifyWebPlayerManager,
 } from './lib/spotifyClient';
 import {
-  AccessoryId,
   AchievementId,
   ActiveCardModal,
   ActiveSquareEncounter,
   ActivityProgressStats,
   AIDifficulty,
   AuctionState,
-  BusinessType,
+  AudioManifest,
   CardData,
   CharacterAnimState,
   CharacterSkinId,
-  ChatMessage,
   DiceSkinId,
-  EmoteId,
+  ExtraVoiceSlotId,
   GameState,
   GraphicsQuality,
   Language,
@@ -126,8 +113,6 @@ import {
   MusicTrack,
   MysteryBoxTier,
   NpcVoiceMode,
-  OutfitStyleId,
-  PetCompanionId,
   Player,
   PlayerProfile,
   PlayerProgression,
@@ -142,9 +127,7 @@ import {
   TokenId,
   TunisianActivityId,
   TunisianRandomEvent,
-  VoiceEmotion,
   WeatherMode,
-  WeeklyMissionId,
 } from './types/game';
 import {
   findAILiquidationAction,
@@ -155,7 +138,6 @@ import {
 } from './utils/aiLogic';
 import { ambientAudio } from './utils/ambientAudio';
 import {
-  BUSINESS_META,
   calculateNetWorth,
   calculateRent,
   canBuildOnSquare,
@@ -164,11 +146,11 @@ import {
   getLiquidableValue,
 } from './utils/gameHelpers';
 import {
-  speakRobotText,
-  speakTunisianDialog,
+  fetchAudioManifest,
+  playAuthenticNpcVoice,
   stopNpcSpeech,
+  subscribeAudioManifest,
 } from './utils/npcVoice';
-import { laughterPlayer } from './utils/laughterPlayer';
 import { sound } from './utils/sound';
 import {
   clearSavedGame,
@@ -182,7 +164,7 @@ import {
   saveSettings,
 } from './utils/storage';
 
-const PLAYER_COLORS = ['#164E9F', '#C8102E', '#0F766E', '#B45309', '#7C3AED', '#059669'];
+const PLAYER_COLORS = ['#164E9F', '#C8102E', '#0F766E', '#B45309'];
 
 function makeLog(text: string, type: LogEntry['type'] = 'info'): LogEntry {
   return {
@@ -211,8 +193,6 @@ export default function App() {
   const [musicVolume, setMusicVolume] = useState<number>(initialSettings.musicVolume);
   const [ambientVolume, setAmbientVolume] = useState<number>(initialSettings.ambientVolume);
   const [sfxVolume, setSfxVolume] = useState<number>(initialSettings.sfxVolume);
-  const [laughterVolume, setLaughterVolume] = useState<number>(initialSettings.laughterVolume);
-  const [laughterMuted, setLaughterMuted] = useState<boolean>(initialSettings.laughterMuted);
   const [weatherMode, setWeatherMode] = useState<WeatherMode>(initialSettings.weatherMode);
   const [timeOfDayMode, setTimeOfDayMode] = useState<TimeOfDayMode>(initialSettings.timeOfDayMode);
   const [npcVoiceMode, setNpcVoiceMode] = useState<NpcVoiceMode>(initialSettings.npcVoiceMode);
@@ -229,7 +209,6 @@ export default function App() {
   const [portfolioTab, setPortfolioTab] = useState<'portfolio' | 'trade' | null>(null);
   const [showProfiles, setShowProfiles] = useState(false);
   const [showMobileLog, setShowMobileLog] = useState(false);
-  const [hideVictoryModal, setHideVictoryModal] = useState(false);
   const [diceRollSeq, setDiceRollSeq] = useState(0);
   const [reactionBubble, setReactionBubble] = useState<ReactionBubble | null>(null);
   const [activeAnimOverrides, setActiveAnimOverrides] = useState<
@@ -239,6 +218,10 @@ export default function App() {
   const [cashToast, setCashToast] = useState<CashToast | null>(null);
   const [activeSquareEncounter, setActiveSquareEncounter] = useState<ActiveSquareEncounter | null>(null);
   const [npcSpeaking, setNpcSpeaking] = useState(false);
+  const [audioManifest, setAudioManifest] = useState<AudioManifest>({ voices: {}, ambience: {} });
+  const [voiceStudioOpen, setVoiceStudioOpen] = useState(false);
+  const [voiceStudioSquareId, setVoiceStudioSquareId] = useState<number | null>(null);
+  const [voiceStudioNamedSlot, setVoiceStudioNamedSlot] = useState<ExtraVoiceSlotId | null>(null);
   const [welcomeOpen, setWelcomeOpen] = useState(true);
   const [activitiesOpen, setActivitiesOpen] = useState(false);
   const [activeActivityTab, setActiveActivityTab] = useState<TunisianActivityId>('camel');
@@ -250,7 +233,7 @@ export default function App() {
 
   // In-game Smartphone, Spotify OAuth & Dynamic Atmosphere State
   const [phoneOpen, setPhoneOpen] = useState(false);
-  const [musicPlaying, setMusicPlaying] = useState(true);
+  const [musicPlaying, setMusicPlaying] = useState(false);
   const [spotifyEmbedActive, setSpotifyEmbedActive] = useState(false);
   const [featuredHits, setFeaturedHits] = useState<MusicTrack[]>([]);
   const [localTracks, setLocalTracks] = useState<MusicTrack[]>([]);
@@ -283,22 +266,14 @@ export default function App() {
   const [micMuted, setMicMuted] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [micLevel, setMicLevel] = useState(0);
-  const [voiceVolume, setVoiceVolume] = useState<number>(initialSettings.voiceVolume ?? 0.9);
+  const [voiceVolume, setVoiceVolume] = useState(0.9);
   const [speakerMuted, setSpeakerMuted] = useState(false);
-  const [pushToTalk, setPushToTalk] = useState<boolean>(initialSettings.pushToTalk ?? false);
-  const [pttHeld, setPttHeld] = useState(false);
-  const [privateMessages, setPrivateMessages] = useState<ChatMessage[]>([]);
-  const [mutedPeerIds, setMutedPeerIds] = useState<string[]>([]);
-  const [blockedPeerIds, setBlockedPeerIds] = useState<string[]>([]);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [voiceErrorCode, setVoiceErrorCode] = useState<VoiceErrorCode | null>(null);
   const [micPermission, setMicPermission] = useState<MicPermissionStatus>('unknown');
   const [audioPlaybackBlocked, setAudioPlaybackBlocked] = useState(false);
   const [micModalOpen, setMicModalOpen] = useState(false);
   const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
-  const [tournamentsOpen, setTournamentsOpen] = useState(false);
-  const [friendsChatOpen, setFriendsChatOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Rewards, Missions, Tournaments & Skins Progression State
   const deviceIdentityRef = useRef(getOrCreateDevicePlayerIdentity());
@@ -332,76 +307,19 @@ export default function App() {
   const seqRef = useRef(1);
   const activeSkinRef = useRef<CharacterSkinId>('classic');
   activeSkinRef.current = progression?.equippedCharacterSkin || 'classic';
-  const activeOutfitRef = useRef<OutfitStyleId>('classic');
-  activeOutfitRef.current = progression?.equippedOutfit || 'classic';
-  const activePetRef = useRef<PetCompanionId>('none');
-  activePetRef.current = progression?.equippedPet || 'none';
-  const activeAccessoryRef = useRef<AccessoryId>('none');
-  activeAccessoryRef.current = progression?.equippedAccessory || 'none';
   const t = TRANSLATIONS[language];
   const latestTRef = useRef(t);
   latestTRef.current = t;
   const latestLangRef = useRef(language);
   latestLangRef.current = language;
 
-  const prevRegionRef = useRef<RegionId>('urban');
-
-  const triggerRobotEvent = useCallback(
-    (
-      event: RobotEventKind,
-      opts?: {
-        squareName?: string;
-        playerName?: string;
-        emotion?: VoiceEmotion;
-        minGapMs?: number;
-      }
-    ) => {
-      const msg = pickRobotQuip({
-        event,
-        squareName: opts?.squareName,
-        playerName: opts?.playerName,
-      });
-      setRobotMessage(msg);
-      const emotion: VoiceEmotion =
-        opts?.emotion ??
-        (event === 'win' || event === 'buy' || event === 'welcome'
-          ? 'excitement'
-          : event === 'lose' || event === 'rent'
-            ? 'anger'
-            : event === 'jail'
-              ? 'shouting'
-              : 'laughing');
-      speakRobotText({
-        text: msg[latestLangRef.current],
-        lang: latestLangRef.current,
-        emotion,
-        muted,
-        volume: sfxVolume,
-        minGapMs: opts?.minGapMs ?? 0,
-      });
-    },
-    [muted, sfxVolume]
-  );
-
   const handleEnvironmentChange = useCallback(
     (region: RegionId, weather: ResolvedWeather, timeOfDay: ResolvedTimeOfDay) => {
       setCurrentRegion(region);
       setResolvedWeather(weather);
       setResolvedTimeOfDay(timeOfDay);
-      if (gameRef.current && prevRegionRef.current !== region) {
-        prevRegionRef.current = region;
-        const regionEvt: RobotEventKind =
-          region === 'desert'
-            ? 'region_desert'
-            : region === 'coast'
-              ? 'region_coast'
-              : region === 'historic'
-                ? 'region_historic'
-                : 'region_urban';
-        triggerRobotEvent(regionEvt, { emotion: 'warm', minGapMs: 5500 });
-      }
     },
-    [triggerRobotEvent]
+    []
   );
 
   const refreshSpotifyStatus = useCallback(async () => {
@@ -423,6 +341,11 @@ export default function App() {
         }
       })
       .catch(() => {});
+    const unsubscribeManifest = subscribeAudioManifest(setAudioManifest);
+    fetchAudioManifest().catch(() => {});
+    return () => {
+      unsubscribeManifest();
+    };
   }, [refreshSpotifyStatus]);
 
   // Initialize Spotify Web Playback SDK when a Premium account connects
@@ -530,7 +453,7 @@ export default function App() {
       musicVolume,
       musicPlaying,
       externalSpotifyActive: usingExternalAudio,
-      musicRegion: currentRegion,
+      musicRegion: activeTrack.region,
     });
   }, [
     game,
@@ -833,97 +756,15 @@ export default function App() {
       muted,
       graphicsQuality,
       musicVolume,
-      voiceVolume,
       ambientVolume,
       sfxVolume,
-      laughterVolume,
-      laughterMuted,
-      pushToTalk,
       weatherMode,
       timeOfDayMode,
       npcVoiceMode,
     });
     sound.muted = muted;
     sound.sfxVolume = sfxVolume;
-  }, [
-    language,
-    muted,
-    graphicsQuality,
-    musicVolume,
-    voiceVolume,
-    ambientVolume,
-    sfxVolume,
-    laughterVolume,
-    laughterMuted,
-    pushToTalk,
-    weatherMode,
-    timeOfDayMode,
-    npcVoiceMode,
-  ]);
-
-  // Sync automatic random pre-recorded laughter playback during active gameplay
-  const isGameplayActive = Boolean(game) && game?.phase !== 'GAME_OVER';
-  useEffect(() => {
-    laughterPlayer.updateConfig({
-      enabled: isGameplayActive,
-      masterMuted: muted,
-      laughterMuted,
-      volume: laughterVolume,
-    });
-  }, [isGameplayActive, muted, laughterMuted, laughterVolume]);
-
-  useEffect(() => {
-    if (!isGameplayActive) return;
-    const handleUnlockGesture = () => {
-      laughterPlayer.unlock();
-    };
-    window.addEventListener('pointerdown', handleUnlockGesture, { passive: true });
-    window.addEventListener('keydown', handleUnlockGesture, { passive: true });
-    return () => {
-      window.removeEventListener('pointerdown', handleUnlockGesture);
-      window.removeEventListener('keydown', handleUnlockGesture);
-    };
-  }, [isGameplayActive]);
-
-  useEffect(() => {
-    mpClientRef.current?.setSpeakerVolume(muted || speakerMuted ? 0 : voiceVolume);
-  }, [muted, speakerMuted, voiceVolume]);
-
-  useEffect(() => {
-    mpClientRef.current?.setPushToTalkMode(pushToTalk);
-  }, [pushToTalk]);
-
-  useEffect(() => {
-    if (!pushToTalk || !micEnabled) {
-      setPttHeld(false);
-      mpClientRef.current?.setPushToTalkHeld(false);
-      return;
-    }
-    const isTypingTarget = (target: EventTarget | null) => {
-      const tag = (target as HTMLElement | null)?.tagName;
-      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && !e.repeat && !isTypingTarget(e.target)) {
-        e.preventDefault();
-        setPttHeld(true);
-        mpClientRef.current?.setPushToTalkHeld(true);
-      }
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && !isTypingTarget(e.target)) {
-        e.preventDefault();
-        setPttHeld(false);
-        mpClientRef.current?.setPushToTalkHeld(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-    };
-  }, [pushToTalk, micEnabled]);
+  }, [language, muted, graphicsQuality, musicVolume, ambientVolume, sfxVolume, weatherMode, timeOfDayMode, npcVoiceMode]);
 
   // Load Progression, Leaderboard & Public Rooms
   useEffect(() => {
@@ -986,19 +827,6 @@ export default function App() {
             chatMessages: [...(prev.chatMessages || []), message].slice(-60),
           };
         });
-      },
-      onPrivateMessage: (message) => {
-        setPrivateMessages((prev) => {
-          if (prev.some((m) => m.id === message.id)) return prev;
-          return [...prev, message].slice(-60);
-        });
-      },
-      onPlayerEmote: ({ seatPlayerId, emote }) => {
-        const anim: CharacterAnimState = emote;
-        setActiveAnimOverrides((prev) => ({
-          ...prev,
-          [seatPlayerId]: { state: anim, until: Date.now() + 2600 },
-        }));
       },
       onGameSync: ({ gameState, triggerDiceRoll }) => {
         isRemoteSyncRef.current = true;
@@ -1098,25 +926,12 @@ export default function App() {
       localObjectUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
       stopNpcSpeech();
       ambientAudio.dispose();
-      laughterPlayer.dispose();
     };
   }, []);
 
   const handleToggleMute = () => {
     setMuted((m) => !m);
   };
-
-  const handleChangeLaughterVolume = useCallback((v: number) => {
-    const clamped = Math.max(0, Math.min(1, v));
-    setLaughterVolume(clamped);
-    if (clamped > 0) setLaughterMuted(false);
-    laughterPlayer.unlock();
-  }, []);
-
-  const handleToggleLaughterMute = useCallback(() => {
-    laughterPlayer.unlock();
-    setLaughterMuted((m) => !m);
-  }, []);
 
   const handleCreateProfile = (name: string, token: TokenId) => {
     const newProf: PlayerProfile = {
@@ -1151,9 +966,7 @@ export default function App() {
         | 'build_shop'
         | 'collect_rent'
         | 'pass_go'
-        | 'finish_match'
-        | 'minigame_win'
-        | 'business_upgrade',
+        | 'finish_match',
       actingPlayer?: Player
     ) => {
       if (actingPlayer?.isAI) return;
@@ -1219,13 +1032,8 @@ export default function App() {
           }
         })
         .catch(() => {});
-
-      triggerRobotEvent(won ? 'win' : 'lose', {
-        playerName: myPlayer.name,
-        emotion: won ? 'excitement' : 'anger',
-      });
     },
-    [mySeatPlayerId, onlineRoom, triggerRobotEvent]
+    [mySeatPlayerId, onlineRoom]
   );
 
   useEffect(() => {
@@ -1236,7 +1044,6 @@ export default function App() {
 
   const startNewGame = (drafts: PlayerSetupDraft[]) => {
     ambientAudio.unlock();
-    laughterPlayer.unlock();
     sound.buy();
     const players: Player[] = drafts.map((d, idx) => ({
       id: `p_${idx + 1}`,
@@ -1244,9 +1051,6 @@ export default function App() {
       token: d.token,
       color: TOKEN_META[d.token]?.color ?? PLAYER_COLORS[idx % PLAYER_COLORS.length],
       characterSkin: idx === 0 && !d.isAI ? activeSkinRef.current : 'classic',
-      outfit: idx === 0 && !d.isAI ? activeOutfitRef.current : 'classic',
-      pet: idx === 0 && !d.isAI ? activePetRef.current : 'none',
-      accessory: idx === 0 && !d.isAI ? activeAccessoryRef.current : 'none',
       isAI: d.isAI,
       aiDifficulty: d.aiDifficulty,
       cash: 1500,
@@ -1286,7 +1090,6 @@ export default function App() {
   const continueSavedGame = () => {
     if (!savedGame) return;
     ambientAudio.unlock();
-    laughterPlayer.unlock();
     sound.click();
     setActiveSquareEncounter(null);
     setGame(savedGame);
@@ -1317,7 +1120,7 @@ export default function App() {
     async (params: {
       name: string;
       token: TokenId;
-      maxPlayers: 2 | 3 | 4 | 5 | 6;
+      maxPlayers: 2 | 3 | 4;
       fillWithAI: boolean;
       aiDifficulty: AIDifficulty;
       isPublic: boolean;
@@ -1329,13 +1132,7 @@ export default function App() {
       ambientAudio.unlock();
       mpClientRef.current?.unlockRemoteAudio();
       await mpClientRef.current
-        ?.createRoom({
-          ...params,
-          characterSkin: activeSkinRef.current,
-          outfit: activeOutfitRef.current,
-          pet: activePetRef.current,
-          accessory: activeAccessoryRef.current,
-        })
+        ?.createRoom({ ...params, characterSkin: activeSkinRef.current })
         .catch(() => {
           setRoomError('Unable to connect to multiplayer server');
         });
@@ -1351,13 +1148,7 @@ export default function App() {
       ambientAudio.unlock();
       mpClientRef.current?.unlockRemoteAudio();
       await mpClientRef.current
-        ?.joinRoom({
-          ...params,
-          characterSkin: activeSkinRef.current,
-          outfit: activeOutfitRef.current,
-          pet: activePetRef.current,
-          accessory: activeAccessoryRef.current,
-        })
+        ?.joinRoom({ ...params, characterSkin: activeSkinRef.current })
         .catch(() => {
           setRoomError('Unable to connect to multiplayer server');
         });
@@ -1366,7 +1157,7 @@ export default function App() {
   );
 
   const handleQuickMatch = useCallback(
-    async (params: { name: string; token: TokenId; maxPlayers?: 2 | 3 | 4 | 5 | 6 }) => {
+    async (params: { name: string; token: TokenId }) => {
       setRoomError(null);
       setVoiceError(null);
       setVoiceErrorCode(null);
@@ -1376,9 +1167,6 @@ export default function App() {
         ?.quickMatch({
           ...params,
           characterSkin: activeSkinRef.current,
-          outfit: activeOutfitRef.current,
-          pet: activePetRef.current,
-          accessory: activeAccessoryRef.current,
           aiDifficulty: 'strategist',
         })
         .catch(() => {
@@ -1393,57 +1181,15 @@ export default function App() {
     mpClientRef.current?.sendChatMessage(text);
   }, []);
 
-  const handleSendPrivateMessage = useCallback((recipientId: string, text: string) => {
-    sound.click();
-    mpClientRef.current?.sendPrivateMessage(recipientId, text);
-  }, []);
-
-  const handleTogglePushToTalk = useCallback(() => {
-    sound.click();
-    setPushToTalk((prev) => {
-      const next = !prev;
-      mpClientRef.current?.setPushToTalkMode(next);
-      return next;
-    });
-  }, []);
-
-  const handleSetPttHeld = useCallback((held: boolean) => {
-    setPttHeld(held);
-    mpClientRef.current?.setPushToTalkHeld(held);
-  }, []);
-
-  const handleTogglePeerMute = useCallback((clientId: string) => {
-    sound.click();
-    setMutedPeerIds((prev) => {
-      const exists = prev.includes(clientId);
-      const next = exists ? prev.filter((id) => id !== clientId) : [...prev, clientId];
-      mpClientRef.current?.setPeerMuted(clientId, !exists);
-      return next;
-    });
-  }, []);
-
-  const handleTogglePeerBlock = useCallback((clientId: string) => {
-    sound.click();
-    setBlockedPeerIds((prev) => {
-      const exists = prev.includes(clientId);
-      const next = exists ? prev.filter((id) => id !== clientId) : [...prev, clientId];
-      mpClientRef.current?.setPeerBlocked(clientId, !exists);
-      return next;
-    });
-  }, []);
-
   const handleUpdateOnlineLobby = useCallback(
     (patch: {
       name?: string;
       token?: TokenId;
-      maxPlayers?: 2 | 3 | 4 | 5 | 6;
+      maxPlayers?: 2 | 3 | 4;
       fillWithAI?: boolean;
       aiDifficulty?: AIDifficulty;
       isPublic?: boolean;
       characterSkin?: CharacterSkinId;
-      outfit?: OutfitStyleId;
-      pet?: PetCompanionId;
-      accessory?: AccessoryId;
     }) => {
       mpClientRef.current?.updateLobby(patch);
     },
@@ -1455,9 +1201,6 @@ export default function App() {
     setOnlineRoom(null);
     setMyClientId(null);
     setMySeatPlayerId(null);
-    setPrivateMessages([]);
-    setMutedPeerIds([]);
-    setBlockedPeerIds([]);
     setRoomError(null);
     setVoiceError(null);
     setVoiceErrorCode(null);
@@ -1623,87 +1366,13 @@ export default function App() {
     [mySeatPlayerId, onlineRoom]
   );
 
-  const handleClaimWeeklyMission = useCallback(async (missionId: WeeklyMissionId) => {
-    const { playerId, ownerKey } = deviceIdentityRef.current;
-    const prog = await claimWeeklyMissionReward(playerId, ownerKey, missionId);
-    if (prog) {
-      sound.oudFlourish();
-      setProgression(prog);
-    }
-  }, []);
-
-  const handleBuyOrEquipCosmetic = useCallback(
-    async (kind: 'outfit' | 'pet' | 'accessory', itemId: string) => {
-      const { playerId, ownerKey } = deviceIdentityRef.current;
-      const res = await buyOrEquipCosmeticApi(playerId, ownerKey, kind, itemId);
-      if (res.ok && res.progression) {
-        sound.buy();
-        setProgression(res.progression);
-        const patch =
-          kind === 'outfit'
-            ? { outfit: itemId as OutfitStyleId }
-            : kind === 'pet'
-            ? { pet: itemId as PetCompanionId }
-            : { accessory: itemId as AccessoryId };
-        if (onlineRoom) {
-          mpClientRef.current?.updateLobby(patch);
-        }
-        setGame((prev) => {
-          if (!prev) return prev;
-          const targetId = onlineRoom ? mySeatPlayerId : prev.players.find((p) => !p.isAI)?.id;
-          if (!targetId) return prev;
-          return {
-            ...prev,
-            players: prev.players.map((p) => (p.id === targetId ? { ...p, ...patch } : p)),
-          };
-        });
-      }
-      return { ok: res.ok, error: res.error };
-    },
-    [mySeatPlayerId, onlineRoom]
-  );
-
-  const handleRecordTournamentWin = useCallback(async (kind: 'duelWin' | 'cupWin') => {
-    const { playerId, ownerKey } = deviceIdentityRef.current;
-    const res = await recordTournamentWinApi(playerId, ownerKey, kind);
-    if (res?.progression) {
-      setProgression(res.progression);
-    }
-    const lb = await fetchLeaderboard(playerId);
-    if (lb) setLeaderboard(lb);
-  }, []);
-
-  const handleTriggerEmote = useCallback(
-    (emote: EmoteId) => {
-      if (!game) return;
-      const targetId =
-        onlineRoom && mySeatPlayerId
-          ? mySeatPlayerId
-          : game.players.find((p) => !p.isAI)?.id || game.players[game.currentPlayerIndex]?.id;
-      if (!targetId) return;
-      if (emote === 'victory') sound.celebrate();
-      else if (emote === 'dance') sound.oudFlourish();
-      else if (emote === 'laugh') laughterPlayer.playNext();
-      else sound.click();
-      setActiveAnimOverrides((prev) => ({
-        ...prev,
-        [targetId]: { state: emote, until: Date.now() + 2600 },
-      }));
-      if (onlineRoom) {
-        mpClientRef.current?.sendEmote(emote);
-      }
-    },
-    [game, mySeatPlayerId, onlineRoom]
-  );
-
   const handleStartOnlineGame = useCallback(() => {
     if (!onlineRoom || myClientId !== onlineRoom.hostClientId) return;
     ambientAudio.unlock();
-    laughterPlayer.unlock();
     mpClientRef.current?.unlockRemoteAudio();
     sound.buy();
 
-    const allTokens: TokenId[] = ['carthage', 'chechia', 'fennec', 'falcon', 'nomad', 'artist'];
+    const allTokens: TokenId[] = ['carthage', 'chechia', 'fennec', 'falcon'];
     const seatTokensTaken = new Set(onlineRoom.peers.map((p) => p.token));
 
     const humanPlayers: Player[] = onlineRoom.peers.map((peer, idx) => ({
@@ -1712,9 +1381,6 @@ export default function App() {
       token: peer.token,
       color: TOKEN_META[peer.token]?.color ?? PLAYER_COLORS[idx % PLAYER_COLORS.length],
       characterSkin: peer.characterSkin || 'classic',
-      outfit: peer.outfit || 'classic',
-      pet: peer.pet || 'none',
-      accessory: peer.accessory || 'none',
       isAI: false,
       aiDifficulty: onlineRoom.aiDifficulty,
       cash: 1500,
@@ -1736,9 +1402,6 @@ export default function App() {
           token: nextTok,
           color: TOKEN_META[nextTok]?.color ?? PLAYER_COLORS[slot % PLAYER_COLORS.length],
           characterSkin: 'classic',
-          outfit: 'classic',
-          pet: 'none',
-          accessory: 'none',
           isAI: true,
           aiDifficulty: onlineRoom.aiDifficulty,
           cash: 1500,
@@ -1785,11 +1448,9 @@ export default function App() {
       const alive = state.players.filter((p) => !p.bankrupt);
       if (alive.length === 1) {
         sound.win();
-        sound.victoryGoldenFanfare();
         sound.oudFlourish();
-        setHideVictoryModal(false);
         triggerReaction(alive[0], 'win', 'excited', 'victory', 6500);
-        spawnParticle(alive[0].id, 'firework');
+        spawnParticle(alive[0].id, 'gold');
         const finished: GameState = {
           ...state,
           phase: 'GAME_OVER',
@@ -1848,7 +1509,6 @@ export default function App() {
         sound.jail();
         triggerReaction(player, 'jail', 'grumpy', 'react', 2500);
         spawnParticle(player.id, 'alert');
-        triggerRobotEvent('jail', { playerName: player.name, emotion: 'shouting' });
         const updatedPlayers = state.players.map((p, i) =>
           i === pIdx ? { ...p, position: 10, inJail: true, jailTurns: 0 } : p
         );
@@ -1868,7 +1528,6 @@ export default function App() {
           sound.coin();
           triggerReaction(player, 'rent', 'grumpy', 'react', 2200);
           spawnParticle(player.id, 'alert');
-          triggerRobotEvent('rent', { playerName: player.name, emotion: 'anger', minGapMs: 2500 });
           showCashToast(`-${tax} ${t.tnd}`, false);
           const updatedPlayers = state.players.map((p, i) =>
             i === pIdx ? { ...p, cash: p.cash - tax } : p
@@ -1953,14 +1612,6 @@ export default function App() {
           spawnParticle(player.id, 'alert');
           showCashToast(`-${rent} ${t.tnd}`, false);
           emitMissionEvent('collect_rent', owner);
-          if (!player.isAI || rent >= 80) {
-            triggerRobotEvent('rent', {
-              playerName: player.name,
-              squareName: sq.name[language],
-              emotion: 'anger',
-              minGapMs: 2500,
-            });
-          }
           const updatedPlayers = state.players.map((p) => {
             if (p.id === player.id) return { ...p, cash: p.cash - rent };
             if (p.id === owner.id) return { ...p, cash: p.cash + rent };
@@ -2022,24 +1673,38 @@ export default function App() {
       };
       setActiveSquareEncounter(enc);
 
-      const speechLang = npcVoiceMode === 'regional' ? cfg.speechLang : language;
+      const fallbackSlot =
+        cfg.theme === 'desert_camel' || cfg.theme === 'oasis_tozeur'
+          ? 'char_desert'
+          : cfg.theme === 'prison_arrest'
+          ? isJailPenalty
+            ? 'char_police'
+            : 'char_warden'
+          : cfg.npcOutfit === 'police'
+          ? 'char_police'
+          : cfg.npcOutfit === 'merchant' || cfg.npcOutfit === 'potter'
+          ? 'char_merchant'
+          : cfg.npcOutfit === 'cafe'
+          ? 'char_cafe'
+          : 'welcome_host';
+
       if (cfg.theme === 'prison_arrest' && isJailPenalty) {
-        triggerRobotEvent('jail', { playerName: player.name, emotion: 'shouting' });
-      } else {
-        speakTunisianDialog({
-          text: cfg.dialogue[speechLang],
-          lang: speechLang,
-          theme: cfg.theme,
-          emotion: cfg.emotion,
-          muted,
-          volume: sfxVolume,
-          playThemeCue: true,
-          onStart: () => setNpcSpeaking(true),
-          onEnd: () => setNpcSpeaking(false),
-        });
+        setRobotMessage(getRobotComment({ event: 'jail', playerName: player.name }));
       }
+
+      playAuthenticNpcVoice({
+        squareId,
+        theme: cfg.theme,
+        emotion: cfg.emotion,
+        muted,
+        volume: sfxVolume,
+        fallbackSlotId: fallbackSlot,
+        onStart: () => setNpcSpeaking(true),
+        onEnd: () => setNpcSpeaking(false),
+        onSubtitlesOnly: () => setNpcSpeaking(false),
+      });
     },
-    [language, muted, npcVoiceMode, sfxVolume, triggerRobotEvent]
+    [muted, sfxVolume]
   );
 
   const triggerLandingEncounterIfEligible = useCallback(() => {
@@ -2128,7 +1793,6 @@ export default function App() {
   const handleRollDice = useCallback(() => {
     if (!game || game.phase !== 'WAITING_ROLL') return;
     ambientAudio.unlock();
-    laughterPlayer.unlock();
     sound.dice();
 
     const roller = game.players[game.currentPlayerIndex];
@@ -2139,12 +1803,13 @@ export default function App() {
 
     emitMissionEvent('roll', roller);
     if (isDouble) emitMissionEvent('doubles', roller);
-    triggerRobotEvent('roll', {
-      playerName: roller.name,
-      squareName: BOARD_SQUARES[roller.position].name[language],
-      emotion: 'laughing',
-      minGapMs: 3600,
-    });
+    setRobotMessage(
+      getRobotComment({
+        event: 'roll',
+        playerName: roller.name,
+        squareName: BOARD_SQUARES[roller.position].name[language],
+      })
+    );
 
     setDiceRollSeq((s) => s + 1);
     setGame((prev) => (prev ? { ...prev, phase: 'ROLLING', dice: [d1, d2] } : prev));
@@ -2398,19 +2063,45 @@ export default function App() {
   const handleReplayNpcVoice = useCallback(() => {
     if (!activeSquareEncounter) return;
     const cfg = getSquareWorldConfig(activeSquareEncounter.squareId);
-    const speechLang = npcVoiceMode === 'regional' ? cfg.speechLang : language;
-    speakTunisianDialog({
-      text: cfg.dialogue[speechLang],
-      lang: speechLang,
+    const fallbackSlot =
+      cfg.theme === 'desert_camel' || cfg.theme === 'oasis_tozeur'
+        ? 'char_desert'
+        : cfg.theme === 'prison_arrest'
+        ? activeSquareEncounter.isJailPenalty
+          ? 'char_police'
+          : 'char_warden'
+        : cfg.npcOutfit === 'police'
+        ? 'char_police'
+        : cfg.npcOutfit === 'merchant' || cfg.npcOutfit === 'potter'
+        ? 'char_merchant'
+        : cfg.npcOutfit === 'cafe'
+        ? 'char_cafe'
+        : 'welcome_host';
+    playAuthenticNpcVoice({
+      squareId: activeSquareEncounter.squareId,
       theme: cfg.theme,
       emotion: cfg.emotion,
       muted,
       volume: sfxVolume,
       playThemeCue: false,
+      fallbackSlotId: fallbackSlot,
       onStart: () => setNpcSpeaking(true),
       onEnd: () => setNpcSpeaking(false),
+      onSubtitlesOnly: () => setNpcSpeaking(false),
     });
-  }, [activeSquareEncounter, language, muted, npcVoiceMode, sfxVolume]);
+  }, [activeSquareEncounter, muted, sfxVolume]);
+
+  const handleOpenVoiceStudio = useCallback(
+    (squareId?: number | null, namedSlot?: string | null) => {
+      sound.click();
+      stopNpcSpeech();
+      setNpcSpeaking(false);
+      setVoiceStudioNamedSlot((namedSlot as ExtraVoiceSlotId) || null);
+      setVoiceStudioSquareId(typeof squareId === 'number' ? squareId : null);
+      setVoiceStudioOpen(true);
+    },
+    []
+  );
 
   const handleToggleNpcVoiceMode = useCallback(() => {
     sound.click();
@@ -2430,11 +2121,13 @@ export default function App() {
     spawnParticle(player.id, 'gold');
     showCashToast(`-${price} ${t.tnd}`, false);
     emitMissionEvent('buy_property', player);
-    triggerRobotEvent('buy', {
-      playerName: player.name,
-      squareName: sq.name[language],
-      emotion: 'excitement',
-    });
+    setRobotMessage(
+      getRobotComment({
+        event: 'buy',
+        playerName: player.name,
+        squareName: sq.name[language],
+      })
+    );
     setGame((prev) => {
       if (!prev) return prev;
       const updatedPlayers = prev.players.map((p, i) =>
@@ -2919,48 +2612,6 @@ export default function App() {
     [game, language, t.sellFor, t.tnd]
   );
 
-  const handleSelectBusiness = useCallback(
-    (squareId: number, businessType: BusinessType) => {
-      if (!game) return;
-      const sq = BOARD_SQUARES[squareId];
-      const curr = game.players[game.currentPlayerIndex];
-      const prop = game.properties[squareId];
-      const meta = BUSINESS_META[businessType];
-      if (!prop || prop.ownerId !== curr.id || prop.mortgaged || !meta) return;
-      if ((prop.businessType || 'standard') === businessType) return;
-      if (curr.cash < meta.cost) return;
-
-      sound.buy();
-      spawnParticle(curr.id, 'gold');
-      if (meta.cost > 0) showCashToast(`-${meta.cost} ${t.tnd}`, false);
-      emitMissionEvent('business_upgrade', curr);
-
-      setGame((prev) => {
-        if (!prev) return prev;
-        const p = prev.properties[squareId];
-        if (!p) return prev;
-        return {
-          ...prev,
-          players: prev.players.map((pl, idx) =>
-            idx === prev.currentPlayerIndex ? { ...pl, cash: pl.cash - meta.cost } : pl
-          ),
-          properties: {
-            ...prev.properties,
-            [squareId]: { ...p, businessType },
-          },
-          logs: [
-            makeLog(
-              `${curr.name}: ${meta.label[language]} → ${sq.name[language]}`,
-              'property'
-            ),
-            ...prev.logs,
-          ].slice(0, 40),
-        };
-      });
-    },
-    [emitMissionEvent, game, language, showCashToast, spawnParticle, t.tnd]
-  );
-
   const handleExecuteTrade = useCallback(
     (
       partnerId: string,
@@ -3038,7 +2689,6 @@ export default function App() {
 
     sound.jail();
     spawnParticle(debtor.id, 'alert');
-    triggerRobotEvent('lose', { playerName: debtor.name, emotion: 'anger' });
     setGame((prev) => {
       if (!prev || !prev.pendingDebt) return prev;
       const d = prev.pendingDebt;
@@ -3088,8 +2738,7 @@ export default function App() {
         return next;
       });
 
-      triggerRobotEvent('activity', { emotion: 'laughing' });
-      emitMissionEvent('minigame_win');
+      setRobotMessage(getRobotComment({ event: 'activity' }));
 
       if (game) {
         const targetId =
@@ -3141,7 +2790,7 @@ export default function App() {
         });
       }
     },
-    [emitMissionEvent, game, localCoopIndex, mySeatPlayerId, onlineRoom, showCashToast, spawnParticle, t.tnd]
+    [game, localCoopIndex, mySeatPlayerId, onlineRoom, showCashToast, spawnParticle, t.tnd]
   );
 
   const handleResolveRandomEvent = useCallback(
@@ -3151,24 +2800,15 @@ export default function App() {
       if (!game) return;
 
       const curr = game.players[game.currentPlayerIndex];
-      let bonusTnd = 0;
-      if (evt?.bonusPerBusiness && curr) {
-        const matchCount = Object.values(game.properties).filter(
-          (pr) => pr.ownerId === curr.id && pr.businessType === evt.bonusPerBusiness
-        ).length;
-        bonusTnd = matchCount * 35;
-      }
-      const totalTndDelta = payload.tndDelta + bonusTnd;
-
-      if (curr && totalTndDelta !== 0) {
-        if (totalTndDelta > 0) {
+      if (curr && payload.tndDelta !== 0) {
+        if (payload.tndDelta > 0) {
           sound.buy();
           spawnParticle(curr.id, 'gold');
-          showCashToast(`+${totalTndDelta} ${t.tnd}`, true);
+          showCashToast(`+${payload.tndDelta} ${t.tnd}`, true);
         } else {
           sound.coin();
           spawnParticle(curr.id, 'alert');
-          showCashToast(`${totalTndDelta} ${t.tnd}`, false);
+          showCashToast(`${payload.tndDelta} ${t.tnd}`, false);
         }
       }
 
@@ -3176,18 +2816,18 @@ export default function App() {
         if (!prev) return prev;
         const acting = prev.players[prev.currentPlayerIndex];
         const nextPlayers =
-          acting && totalTndDelta !== 0
+          acting && payload.tndDelta !== 0
             ? prev.players.map((p) =>
                 p.id === acting.id
-                  ? { ...p, cash: Math.max(0, p.cash + totalTndDelta) }
+                  ? { ...p, cash: Math.max(0, p.cash + payload.tndDelta) }
                   : p
               )
             : prev.players;
         const eventLog = evt
           ? [
               makeLog(
-                `${evt.title[language]} (${totalTndDelta >= 0 ? `+${totalTndDelta}` : totalTndDelta} ${t.tnd})`,
-                totalTndDelta >= 0 ? 'lottery' : 'alert'
+                `${evt.title[language]} (${payload.tndDelta >= 0 ? `+${payload.tndDelta}` : payload.tndDelta} ${t.tnd})`,
+                payload.tndDelta >= 0 ? 'lottery' : 'alert'
               ),
               ...prev.logs,
             ].slice(0, 40)
@@ -3389,16 +3029,6 @@ export default function App() {
           onLeaveOnlineRoom={handleLeaveOnlineRoom}
           onStartOnlineGame={handleStartOnlineGame}
           onSendChat={handleSendChat}
-          onSendPrivateMessage={handleSendPrivateMessage}
-          privateMessages={privateMessages}
-          pushToTalk={pushToTalk}
-          pttHeld={pttHeld}
-          mutedPeerIds={mutedPeerIds}
-          blockedPeerIds={blockedPeerIds}
-          onTogglePushToTalk={handleTogglePushToTalk}
-          onSetPttHeld={handleSetPttHeld}
-          onTogglePeerMute={handleTogglePeerMute}
-          onTogglePeerBlock={handleTogglePeerBlock}
           onToggleMic={handleToggleMic}
           onToggleMuteMic={handleToggleMuteMic}
           onChangeVoiceVolume={handleChangeVoiceVolume}
@@ -3406,11 +3036,10 @@ export default function App() {
           onSelectAudioOutput={handleSelectAudioOutput}
           onOpenMicSetup={handleOpenMicSetup}
           onUnlockAudio={handleUnlockVoiceAudio}
+          recordedVoicesCount={Object.keys(audioManifest.voices).length}
+          onOpenVoiceStudio={() => handleOpenVoiceStudio(null, null)}
           onOpenActivities={() => setActivitiesOpen(true)}
           onOpenWelcome={() => setWelcomeOpen(true)}
-          onOpenTournaments={() => setTournamentsOpen(true)}
-          onOpenFriendsChat={() => setFriendsChatOpen(true)}
-          onOpenSettings={() => setSettingsOpen(true)}
         />
         <ProfilesModal
           open={showProfiles}
@@ -3434,98 +3063,6 @@ export default function App() {
           onSpinWheel={handleSpinWheel}
           onOpenMysteryBox={handleOpenMysteryBox}
           onBuyOrEquipSkin={handleBuyOrEquipSkin}
-          onClaimWeeklyMission={handleClaimWeeklyMission}
-          onBuyOrEquipCosmetic={handleBuyOrEquipCosmetic}
-        />
-        <TournamentsModal
-          open={tournamentsOpen}
-          language={language}
-          progression={progression}
-          leaderboard={leaderboard}
-          onClose={() => setTournamentsOpen(false)}
-          onStartLocalDuel={() => {
-            setTournamentsOpen(false);
-            startNewGame([
-              {
-                name: profiles[0]?.name || 'Hannibal Barca',
-                token: profiles[0]?.preferredToken || 'carthage',
-                isAI: false,
-                aiDifficulty: 'strategist',
-                profileId: profiles[0]?.id,
-              },
-              {
-                name: 'Bey of Carthage (AI)',
-                token: 'falcon',
-                isAI: true,
-                aiDifficulty: 'tycoon',
-              },
-            ]);
-          }}
-          onStartOnlineDuel={() => {
-            setTournamentsOpen(false);
-            handleQuickMatch({
-              name: profiles[0]?.name || 'Hannibal',
-              token: profiles[0]?.preferredToken || 'carthage',
-              maxPlayers: 2,
-            });
-          }}
-          onRecordCupWin={handleRecordTournamentWin}
-        />
-        <FriendsChatModal
-          open={friendsChatOpen}
-          language={language}
-          onlineRoom={onlineRoom}
-          myClientId={myClientId}
-          privateMessages={privateMessages}
-          mutedPeerIds={mutedPeerIds}
-          blockedPeerIds={blockedPeerIds}
-          onClose={() => setFriendsChatOpen(false)}
-          onSendRoomChat={handleSendChat}
-          onSendPrivateMessage={handleSendPrivateMessage}
-          onTogglePeerMute={handleTogglePeerMute}
-          onTogglePeerBlock={handleTogglePeerBlock}
-          onOpenOnlineLobby={() => {
-            setFriendsChatOpen(false);
-            handleQuickMatch({
-              name: profiles[0]?.name || 'Hannibal',
-              token: profiles[0]?.preferredToken || 'carthage',
-              maxPlayers: 4,
-            });
-          }}
-        />
-        <SettingsModal
-          open={settingsOpen}
-          language={language}
-          muted={muted}
-          musicVolume={musicVolume}
-          voiceVolume={voiceVolume}
-          ambientVolume={ambientVolume}
-          sfxVolume={sfxVolume}
-          laughterVolume={laughterVolume}
-          laughterMuted={laughterMuted}
-          pushToTalk={pushToTalk}
-          graphicsQuality={graphicsQuality}
-          weatherMode={weatherMode}
-          timeOfDayMode={timeOfDayMode}
-          npcVoiceMode={npcVoiceMode}
-          onClose={() => setSettingsOpen(false)}
-          onChangeLanguage={setLanguage}
-          onToggleMute={handleToggleMute}
-          onChangeMusicVolume={setMusicVolume}
-          onChangeVoiceVolume={handleChangeVoiceVolume}
-          onChangeAmbientVolume={setAmbientVolume}
-          onChangeSfxVolume={setSfxVolume}
-          onChangeLaughterVolume={handleChangeLaughterVolume}
-          onToggleLaughterMute={handleToggleLaughterMute}
-          onTogglePushToTalk={handleTogglePushToTalk}
-          onOpenMicSetup={() => {
-            setSettingsOpen(false);
-            handleOpenMicSetup();
-          }}
-          onChangeGraphicsQuality={setGraphicsQuality}
-          onChangeWeatherMode={setWeatherMode}
-          onChangeTimeOfDayMode={setTimeOfDayMode}
-          onChangeNpcVoiceMode={setNpcVoiceMode}
         />
         <MatchRewardsModal
           rewards={lastMatchRewards}
@@ -3557,20 +3094,32 @@ export default function App() {
           playerName={profiles[0]?.name || 'Hannibal'}
           stats={activityStats}
           coopMission={onlineRoom?.coopMission ?? localCoopMission}
+          audioManifest={audioManifest}
           initialActivity={activeActivityTab}
           onClose={() => setActivitiesOpen(false)}
           onClaimReward={handleClaimActivityReward}
+          onOpenVoiceStudio={(slotId) => handleOpenVoiceStudio(null, slotId || 'char_desert')}
+        />
+        <VoiceStudioModal
+          open={voiceStudioOpen}
+          language={language}
+          manifest={audioManifest}
+          initialSquareId={voiceStudioSquareId}
+          initialNamedSlot={voiceStudioNamedSlot}
+          onClose={() => setVoiceStudioOpen(false)}
+          onManifestChange={setAudioManifest}
         />
         <WelcomeSplash
           open={welcomeOpen}
           language={language}
           muted={muted}
+          audioManifest={audioManifest}
           onChangeLanguage={setLanguage}
           onToggleMute={handleToggleMute}
-          onEnterGame={() => {
-            ambientAudio.unlock();
+          onEnterGame={() => setWelcomeOpen(false)}
+          onOpenVoiceStudio={() => {
             setWelcomeOpen(false);
-            triggerRobotEvent('welcome', { emotion: 'excitement', minGapMs: 1200 });
+            handleOpenVoiceStudio(null, 'welcome_host');
           }}
         />
       </div>
@@ -3755,76 +3304,6 @@ export default function App() {
           </button>
           <button
             type="button"
-            onClick={() => {
-              sound.click();
-              setFriendsChatOpen(true);
-            }}
-            aria-label="Friends & Chat"
-            className="min-w-[40px] min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center text-slate-700 hover:bg-slate-100"
-          >
-            <MessageSquare className="w-4 h-4 text-[#164E9F]" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              sound.click();
-              setTournamentsOpen(true);
-            }}
-            aria-label="Tournaments"
-            className="min-w-[40px] min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center text-slate-700 hover:bg-slate-100"
-          >
-            <Crown className="w-4 h-4 text-[#C58B2A]" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              sound.click();
-              setSettingsOpen(true);
-            }}
-            aria-label="Settings"
-            className="min-w-[40px] min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center text-slate-700 hover:bg-slate-100"
-          >
-            <Settings className="w-4 h-4 text-slate-700" />
-          </button>
-          <button
-            type="button"
-            onClick={handleToggleLaughterMute}
-            aria-label={
-              laughterMuted
-                ? language === 'ar'
-                  ? 'تفعيل صوت الضحك'
-                  : language === 'fr'
-                  ? 'Activer les rires'
-                  : 'Unmute Laughter'
-                : language === 'ar'
-                ? 'كتم صوت الضحك'
-                : language === 'fr'
-                ? 'Couper les rires'
-                : 'Mute Laughter'
-            }
-            title={
-              laughterMuted
-                ? language === 'ar'
-                  ? 'الضحك مكتوم'
-                  : language === 'fr'
-                  ? 'Rires coupés'
-                  : 'Laughter muted'
-                : language === 'ar'
-                ? 'صوت الضحك مفعّل'
-                : language === 'fr'
-                ? 'Rires activés'
-                : 'Laughter active'
-            }
-            className={`min-w-[40px] min-h-[40px] rounded-xl border flex items-center justify-center transition-colors ${
-              laughterMuted || muted
-                ? 'bg-slate-50 text-slate-400 border-slate-200'
-                : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
-            }`}
-          >
-            <Smile className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
             onClick={handleToggleMute}
             aria-label={muted ? t.soundOff : t.soundOn}
             className="min-w-[40px] min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center text-slate-700"
@@ -3865,6 +3344,7 @@ export default function App() {
             onEnvironmentChange={handleEnvironmentChange}
             activeEncounter={activeSquareEncounter}
             encounterConfig={activeEncounterConfig}
+            audioManifest={audioManifest}
             npcSpeaking={npcSpeaking}
             npcVoiceMode={npcVoiceMode}
             onEncounterTapProp={handleEncounterTapProp}
@@ -3875,7 +3355,7 @@ export default function App() {
             onEncounterClose={handleCloseEncounter}
             onReplayNpcVoice={handleReplayNpcVoice}
             onToggleNpcVoiceMode={handleToggleNpcVoiceMode}
-            winnerId={game.winnerId}
+            onOpenVoiceStudio={(sqId) => handleOpenVoiceStudio(sqId)}
           />
         </section>
 
@@ -4099,46 +3579,19 @@ export default function App() {
             </div>
           </div>
 
-          {/* Live 3D Character Emote Reactions */}
-          <div className="bg-white rounded-2xl border border-slate-200 px-3 py-2 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-extrabold text-slate-600 inline-flex items-center gap-1 shrink-0">
-              <Smile className="w-3.5 h-3.5 text-[#C58B2A]" />
-              <span>
-                {language === 'ar' ? 'تعبيرات' : language === 'fr' ? 'Émotes' : 'Emotes'}
-              </span>
-            </span>
-            <div className="flex items-center gap-1.5 flex-wrap justify-end">
-              {(
-                [
-                  { id: 'dance' as EmoteId, en: 'Dance', fr: 'Danser', ar: 'رقص' },
-                  { id: 'laugh' as EmoteId, en: 'Laugh', fr: 'Rire', ar: 'ضحك' },
-                  { id: 'wave' as EmoteId, en: 'Wave', fr: 'Salut', ar: 'تحية' },
-                  { id: 'victory' as EmoteId, en: 'Celebrate', fr: 'Fêter', ar: 'احتفال' },
-                ] as const
-              ).map((em) => (
-                <button
-                  key={em.id}
-                  type="button"
-                  onClick={() => handleTriggerEmote(em.id)}
-                  className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-amber-50 border border-slate-200 hover:border-amber-300 text-[11px] font-extrabold text-slate-800 whitespace-nowrap transition-colors"
-                >
-                  {em[language]}
-                </button>
-              ))}
-            </div>
-          </div>
-
           {/* Carthage-Bot Interactive Companion HUD */}
           <CompanionRobotHud
             language={language}
             muted={muted}
             sfxVolume={sfxVolume}
             message={robotMessage}
+            audioManifest={audioManifest}
             onChangeMessage={setRobotMessage}
             onOpenActivities={() => {
               setActiveActivityTab('camel');
               setActivitiesOpen(true);
             }}
+            onOpenVoiceStudio={(slotId) => handleOpenVoiceStudio(null, slotId)}
           />
 
           {/* Live Multiplayer Voice Chat & Room Chat Controls */}
@@ -4162,14 +3615,6 @@ export default function App() {
                 audioPlaybackBlocked={audioPlaybackBlocked}
                 supportsSinkSelection={supportsSinkSelection}
                 listAudioOutputs={listAudioOutputs}
-                pushToTalk={pushToTalk}
-                pttHeld={pttHeld}
-                mutedPeerIds={mutedPeerIds}
-                blockedPeerIds={blockedPeerIds}
-                onTogglePushToTalk={handleTogglePushToTalk}
-                onSetPttHeld={handleSetPttHeld}
-                onTogglePeerMute={handleTogglePeerMute}
-                onTogglePeerBlock={handleTogglePeerBlock}
                 onToggleMic={handleToggleMic}
                 onToggleMuteMic={handleToggleMuteMic}
                 onChangeVoiceVolume={handleChangeVoiceVolume}
@@ -4182,12 +3627,8 @@ export default function App() {
                 compact
                 language={language}
                 messages={onlineRoom.chatMessages || []}
-                privateMessages={privateMessages}
-                peers={onlineRoom.peers}
-                blockedPeerIds={blockedPeerIds}
                 myClientId={myClientId}
                 onSendMessage={handleSendChat}
-                onSendPrivateMessage={handleSendPrivateMessage}
               />
             </div>
           )}
@@ -4419,7 +3860,6 @@ export default function App() {
         onMortgage={handleMortgage}
         onUnmortgage={handleUnmortgage}
         onSellLandToBank={handleSellLandToBank}
-        onSelectBusiness={handleSelectBusiness}
         onExploreWorld={(sqId) =>
           openSquareEncounter(sqId, currentPlayer, {
             mode: 'explore',
@@ -4466,112 +3906,41 @@ export default function App() {
         onPass={handleAuctionPass}
       />
 
-      {/* Victory / Game Over Modal — Tunisian Nights Golden Celebration */}
-      {game.phase === 'GAME_OVER' && winner && hideVictoryModal && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50">
-          <button
-            type="button"
-            onClick={() => {
-              sound.click();
-              setHideVictoryModal(false);
-            }}
-            className="min-h-[48px] px-5 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-slate-950 font-black text-sm shadow-2xl border-2 border-amber-200 inline-flex items-center gap-2 active:scale-95 transition-transform"
-          >
-            <Trophy className="w-4 h-4" />
-            <span>{winner.name}</span>
-          </button>
-        </div>
-      )}
-
-      {game.phase === 'GAME_OVER' && winner && !hideVictoryModal && (
+      {/* Victory / Game Over Modal */}
+      {game.phase === 'GAME_OVER' && winner && (
         <div className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
-          <div
-            dir={language === 'ar' ? 'rtl' : 'ltr'}
-            className="relative w-full max-w-md bg-gradient-to-b from-[#1E1409] via-[#2B1B0A] to-[#120C06] rounded-3xl shadow-2xl border-2 border-amber-400 p-6 text-center space-y-5 overflow-hidden text-white"
-          >
-            {/* Floating Golden Star Sparkles */}
-            <Sparkles
-              className="w-6 h-6 text-amber-300 absolute top-5 left-6 animate-golden-float pointer-events-none"
-              style={{ animationDelay: '0s' }}
-            />
-            <Sparkles
-              className="w-5 h-5 text-yellow-200 absolute top-10 right-7 animate-golden-float pointer-events-none"
-              style={{ animationDelay: '0.6s' }}
-            />
-            <Sparkles
-              className="w-4 h-4 text-amber-400 absolute bottom-24 left-8 animate-golden-float pointer-events-none"
-              style={{ animationDelay: '1.1s' }}
-            />
-            <Sparkles
-              className="w-5 h-5 text-yellow-300 absolute bottom-28 right-8 animate-golden-float pointer-events-none"
-              style={{ animationDelay: '1.5s' }}
-            />
-
-            <div className="relative mx-auto w-20 h-20 rounded-full bg-gradient-to-br from-amber-300 via-yellow-500 to-amber-700 flex items-center justify-center shadow-[0_0_32px_rgba(251,191,36,0.55)] border-2 border-amber-100">
-              <Crown className="w-10 h-10 text-amber-950" />
+          <div className="w-full max-w-md bg-[#FFFDF9] rounded-3xl shadow-2xl border-2 border-[#C58B2A] p-6 text-center space-y-5">
+            <div className="w-16 h-16 rounded-full bg-amber-100 mx-auto flex items-center justify-center">
+              <Trophy className="w-9 h-9 text-[#C58B2A]" />
             </div>
-
-            <div className="flex flex-col items-center gap-2 relative z-10">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 text-xs font-extrabold">
-                <Trophy className="w-3.5 h-3.5 text-amber-300" />
-                <span>
-                  {language === 'ar'
-                    ? 'احتفال ليالي تونس الذهبي'
-                    : language === 'fr'
-                    ? 'Célébration Nuits Tunisiennes'
-                    : 'Tunisian Nights Golden Champion'}
-                </span>
-              </div>
+            <div className="flex flex-col items-center gap-2">
               <TokenAvatar token={winner.token} size="xl" language={language} active />
-              <h2 className="font-display text-2xl sm:text-3xl font-black text-amber-200 mt-1">
+              <h2 className="font-display text-2xl font-extrabold text-slate-900 mt-1">
                 {winner.name}
               </h2>
-              <p className="text-sm font-bold text-amber-100/90">{t.winsTheGame}</p>
+              <p className="text-sm font-bold text-[#164E9F]">{t.winsTheGame}</p>
             </div>
-
-            <div className="p-4 rounded-2xl bg-black/40 border border-amber-400/35 flex justify-around text-sm relative z-10">
+            <div className="p-4 rounded-2xl bg-white border border-slate-200 flex justify-around text-sm">
               <div>
-                <span className="text-xs text-amber-200/75 block">{t.netWorth}</span>
-                <span className="font-extrabold text-amber-300 tabular-nums text-base">
+                <span className="text-xs text-slate-500 block">{t.netWorth}</span>
+                <span className="font-extrabold text-slate-900 tabular-nums">
                   {calculateNetWorth(winner, game.properties)} {t.tnd}
                 </span>
               </div>
               <div>
-                <span className="text-xs text-amber-200/75 block">{t.turn}</span>
-                <span className="font-extrabold text-white tabular-nums text-base">
-                  {game.turnNumber}
-                </span>
+                <span className="text-xs text-slate-500 block">{t.turn}</span>
+                <span className="font-extrabold text-slate-900 tabular-nums">{game.turnNumber}</span>
               </div>
             </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                sound.click();
-                setHideVictoryModal(true);
-              }}
-              className="w-full min-h-[40px] rounded-xl border border-amber-300/40 bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 text-xs font-extrabold inline-flex items-center justify-center gap-1.5"
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span>
-                {language === 'ar'
-                  ? 'شاهد الألعاب النارية الذهبية 3D'
-                  : language === 'fr'
-                  ? 'Admirer les feux d’artifice 3D'
-                  : 'Watch 3D Golden Fireworks'}
-              </span>
-            </button>
-
-            <div className="grid grid-cols-2 gap-3 relative z-10">
+            <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => {
                   sound.click();
-                  setHideVictoryModal(false);
                   if (onlineRoom) handleLeaveOnlineRoom();
                   setGame(null);
                 }}
-                className="min-h-[48px] rounded-xl border border-amber-300/30 bg-white/10 font-bold text-sm text-white hover:bg-white/20"
+                className="min-h-[48px] rounded-xl border border-slate-300 bg-white font-bold text-sm text-slate-800 hover:bg-slate-50"
               >
                 {t.backToMenu}
               </button>
@@ -4579,7 +3948,6 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => {
-                    setHideVictoryModal(false);
                     if (onlineRoom) {
                       handleStartOnlineGame();
                       return;
@@ -4594,7 +3962,7 @@ export default function App() {
                       }))
                     );
                   }}
-                  className="min-h-[48px] rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-black text-sm hover:from-amber-400 hover:to-yellow-300 inline-flex items-center justify-center gap-1.5 shadow-lg"
+                  className="min-h-[48px] rounded-xl bg-[#C8102E] text-white font-bold text-sm hover:bg-[#a60d26] inline-flex items-center justify-center gap-1.5"
                 >
                   <RotateCcw className="w-4 h-4" />
                   <span>{t.playAgain}</span>
@@ -4645,12 +4013,9 @@ export default function App() {
         onChangeMusicVolume={setMusicVolume}
         onChangeAmbientVolume={setAmbientVolume}
         onChangeSfxVolume={setSfxVolume}
-        laughterVolume={laughterVolume}
-        laughterMuted={laughterMuted}
-        onChangeLaughterVolume={handleChangeLaughterVolume}
-        onToggleLaughterMute={handleToggleLaughterMute}
         npcVoiceMode={npcVoiceMode}
         onChangeNpcVoiceMode={setNpcVoiceMode}
+        onOpenVoiceStudio={() => handleOpenVoiceStudio(currentPlayer.position)}
       />
 
       <RewardsHubModal
@@ -4667,98 +4032,6 @@ export default function App() {
         onSpinWheel={handleSpinWheel}
         onOpenMysteryBox={handleOpenMysteryBox}
         onBuyOrEquipSkin={handleBuyOrEquipSkin}
-        onClaimWeeklyMission={handleClaimWeeklyMission}
-        onBuyOrEquipCosmetic={handleBuyOrEquipCosmetic}
-      />
-
-      <TournamentsModal
-        open={tournamentsOpen}
-        language={language}
-        progression={progression}
-        leaderboard={leaderboard}
-        onClose={() => setTournamentsOpen(false)}
-        onStartLocalDuel={() => {
-          setTournamentsOpen(false);
-          startNewGame([
-            {
-              name: currentPlayer.name,
-              token: currentPlayer.token,
-              isAI: false,
-              aiDifficulty: 'strategist',
-              profileId: currentPlayer.profileId,
-            },
-            {
-              name: 'Bey of Carthage (AI)',
-              token: 'falcon',
-              isAI: true,
-              aiDifficulty: 'tycoon',
-            },
-          ]);
-        }}
-        onStartOnlineDuel={() => {
-          setTournamentsOpen(false);
-          if (onlineRoom) handleLeaveOnlineRoom();
-          setGame(null);
-          handleQuickMatch({
-            name: currentPlayer.name,
-            token: currentPlayer.token,
-            maxPlayers: 2,
-          });
-        }}
-        onRecordCupWin={handleRecordTournamentWin}
-      />
-
-      <FriendsChatModal
-        open={friendsChatOpen}
-        language={language}
-        onlineRoom={onlineRoom}
-        myClientId={myClientId}
-        privateMessages={privateMessages}
-        mutedPeerIds={mutedPeerIds}
-        blockedPeerIds={blockedPeerIds}
-        onClose={() => setFriendsChatOpen(false)}
-        onSendRoomChat={handleSendChat}
-        onSendPrivateMessage={handleSendPrivateMessage}
-        onTogglePeerMute={handleTogglePeerMute}
-        onTogglePeerBlock={handleTogglePeerBlock}
-        onOpenOnlineLobby={() => {
-          setFriendsChatOpen(false);
-        }}
-      />
-
-      <SettingsModal
-        open={settingsOpen}
-        language={language}
-        muted={muted}
-        musicVolume={musicVolume}
-        voiceVolume={voiceVolume}
-        ambientVolume={ambientVolume}
-        sfxVolume={sfxVolume}
-        laughterVolume={laughterVolume}
-        laughterMuted={laughterMuted}
-        pushToTalk={pushToTalk}
-        graphicsQuality={graphicsQuality}
-        weatherMode={weatherMode}
-        timeOfDayMode={timeOfDayMode}
-        npcVoiceMode={npcVoiceMode}
-        onClose={() => setSettingsOpen(false)}
-        onChangeLanguage={setLanguage}
-        onToggleMute={handleToggleMute}
-        onChangeMusicVolume={setMusicVolume}
-        onChangeVoiceVolume={handleChangeVoiceVolume}
-        onChangeAmbientVolume={setAmbientVolume}
-        onChangeSfxVolume={setSfxVolume}
-        onChangeLaughterVolume={handleChangeLaughterVolume}
-        onToggleLaughterMute={handleToggleLaughterMute}
-        onTogglePushToTalk={handleTogglePushToTalk}
-        onOpenMicSetup={() => {
-          setSettingsOpen(false);
-          handleOpenMicSetup();
-        }}
-        onChangeGraphicsQuality={setGraphicsQuality}
-        onChangeWeatherMode={setWeatherMode}
-        onChangeTimeOfDayMode={setTimeOfDayMode}
-        onChangeNpcVoiceMode={setNpcVoiceMode}
       />
 
       <MatchRewardsModal
@@ -4792,9 +4065,11 @@ export default function App() {
         playerName={currentPlayer.name}
         stats={activityStats}
         coopMission={onlineRoom?.coopMission ?? localCoopMission}
+        audioManifest={audioManifest}
         initialActivity={activeActivityTab}
         onClose={() => setActivitiesOpen(false)}
         onClaimReward={handleClaimActivityReward}
+        onOpenVoiceStudio={(slotId) => handleOpenVoiceStudio(null, slotId || 'char_desert')}
       />
 
       <TunisianEventModal
@@ -4802,6 +4077,16 @@ export default function App() {
         language={language}
         muted={muted}
         onResolve={handleResolveRandomEvent}
+      />
+
+      <VoiceStudioModal
+        open={voiceStudioOpen}
+        language={language}
+        manifest={audioManifest}
+        initialSquareId={voiceStudioSquareId}
+        initialNamedSlot={voiceStudioNamedSlot}
+        onClose={() => setVoiceStudioOpen(false)}
+        onManifestChange={setAudioManifest}
       />
     </div>
   );

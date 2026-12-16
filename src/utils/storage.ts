@@ -21,10 +21,6 @@ export interface AppSettings {
   musicVolume: number;
   ambientVolume: number;
   sfxVolume: number;
-  voiceVolume: number;
-  laughterVolume: number;
-  laughterMuted: boolean;
-  pushToTalk: boolean;
   weatherMode: WeatherMode;
   timeOfDayMode: TimeOfDayMode;
   npcVoiceMode: NpcVoiceMode;
@@ -37,12 +33,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   musicVolume: 0.55,
   ambientVolume: 0.65,
   sfxVolume: 0.85,
-  voiceVolume: 0.9,
-  laughterVolume: 0.85,
-  laughterMuted: false,
-  pushToTalk: false,
   weatherMode: 'auto',
-  timeOfDayMode: 'night',
+  timeOfDayMode: 'auto',
   npcVoiceMode: 'regional',
 };
 
@@ -61,11 +53,6 @@ export function loadSettings(): AppSettings {
         musicVolume: typeof parsed.musicVolume === 'number' ? parsed.musicVolume : DEFAULT_SETTINGS.musicVolume,
         ambientVolume: typeof parsed.ambientVolume === 'number' ? parsed.ambientVolume : DEFAULT_SETTINGS.ambientVolume,
         sfxVolume: typeof parsed.sfxVolume === 'number' ? parsed.sfxVolume : DEFAULT_SETTINGS.sfxVolume,
-        voiceVolume: typeof parsed.voiceVolume === 'number' ? parsed.voiceVolume : DEFAULT_SETTINGS.voiceVolume,
-        laughterVolume:
-          typeof parsed.laughterVolume === 'number' ? parsed.laughterVolume : DEFAULT_SETTINGS.laughterVolume,
-        laughterMuted: Boolean(parsed.laughterMuted),
-        pushToTalk: Boolean(parsed.pushToTalk),
         weatherMode:
           parsed.weatherMode === 'clear' ||
           parsed.weatherMode === 'sandstorm' ||

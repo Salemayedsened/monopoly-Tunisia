@@ -8,13 +8,13 @@ import { createServer as createViteServer } from 'vite';
 import { MultiplayerServer } from './server/multiplayerServer.ts';
 import { ProgressionStore } from './server/progressionStore.ts';
 import {
-  ACCESSORY_ITEMS,
-  CHARACTER_SKINS,
-  DICE_SKINS,
-  OUTFIT_ITEMS,
-  PET_ITEMS,
-} from './src/data/rewardsData.ts';
-import type { AchievementId, MissionId, MysteryBoxTier, TokenId, WeeklyMissionId } from './src/types/game.ts';
+  AuthenticAudioStore,
+  type AudioKind,
+  isValidSlotId,
+  normalizeMimeType,
+} from './server/audioStore.ts';
+import { CHARACTER_SKINS, DICE_SKINS } from './src/data/rewardsData.ts';
+import type { AchievementId, MissionId, MysteryBoxTier, TokenId } from './src/types/game.ts';
 import {
   SESSION_COOKIE_NAME,
   STATE_COOKIE_NAME,
@@ -792,6 +792,7 @@ app.get('/api/music/spotify-oembed', async (req, res) => {
 const httpServer = http.createServer(app);
 const multiplayerServer = new MultiplayerServer(httpServer);
 const progressionStore = new ProgressionStore();
+const authenticAudioStore = new AuthenticAudioStore();
 
 // 12. Real-Time Multiplayer ICE Servers (STUN + optional TURN) & Room Status
 app.get('/api/multiplayer/ice-servers', (_req, res) => {
@@ -850,9 +851,6 @@ app.post('/api/progression/:playerId/sync', (req, res) => {
     token: req.body?.token,
     equippedCharacterSkin: req.body?.equippedCharacterSkin,
     equippedDiceSkin: req.body?.equippedDiceSkin,
-    equippedOutfit: req.body?.equippedOutfit,
-    equippedPet: req.body?.equippedPet,
-    equippedAccessory: req.body?.equippedAccessory,
   });
   if (!result.ok) {
     res.status(result.status).json({ error: result.error });
@@ -872,17 +870,7 @@ app.post('/api/progression/:playerId/daily-login', (req, res) => {
 
 app.post('/api/progression/:playerId/mission-event', (req, res) => {
   const event = req.body?.event;
-  const validEvents = [
-    'roll',
-    'doubles',
-    'buy_property',
-    'build_shop',
-    'collect_rent',
-    'pass_go',
-    'finish_match',
-    'minigame_win',
-    'business_upgrade',
-  ];
+  const validEvents = ['roll', 'doubles', 'buy_property', 'build_shop', 'collect_rent', 'pass_go', 'finish_match'];
   if (!validEvents.includes(event)) {
     res.status(400).json({ error: 'Invalid mission event' });
     return;
@@ -959,52 +947,6 @@ app.post('/api/progression/:playerId/buy-skin', (req, res) => {
   res.json({ progression: result.progression });
 });
 
-app.post('/api/progression/:playerId/claim-weekly', (req, res) => {
-  const missionId = req.body?.missionId as WeeklyMissionId;
-  const result = progressionStore.claimWeeklyMission(req.params['playerId'], readOwnerKey(req), missionId);
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  res.json({ progression: result.progression });
-});
-
-app.post('/api/progression/:playerId/buy-cosmetic', (req, res) => {
-  const rawKind = req.body?.kind;
-  const kind: 'outfit' | 'pet' | 'accessory' =
-    rawKind === 'pet' ? 'pet' : rawKind === 'accessory' ? 'accessory' : 'outfit';
-  const itemId = String(req.body?.itemId || '');
-  const catalog = kind === 'pet' ? PET_ITEMS : kind === 'accessory' ? ACCESSORY_ITEMS : OUTFIT_ITEMS;
-  const item = catalog.find((c) => c.id === itemId);
-  if (!item) {
-    res.status(400).json({ error: 'Unknown cosmetic item' });
-    return;
-  }
-  const result = progressionStore.buyOrEquipCosmetic(
-    req.params['playerId'],
-    readOwnerKey(req),
-    kind,
-    itemId,
-    item.costCoins,
-    item.costDiamonds
-  );
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error, progression: result.progression });
-    return;
-  }
-  res.json({ progression: result.progression });
-});
-
-app.post('/api/progression/:playerId/tournament-win', (req, res) => {
-  const kind = req.body?.kind === 'cupWin' ? 'cupWin' : 'duelWin';
-  const result = progressionStore.recordTournamentProgress(req.params['playerId'], readOwnerKey(req), kind);
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  res.json({ earned: result.earned, progression: result.progression });
-});
-
 app.post('/api/progression/:playerId/claim-season', (req, res) => {
   const tier = Number(req.body?.tier || 0);
   const result = progressionStore.claimSeasonTier(req.params['playerId'], readOwnerKey(req), tier);
@@ -1032,6 +974,105 @@ app.post('/api/progression/:playerId/match-result', (req, res) => {
 app.get('/api/leaderboard', (req, res) => {
   const playerId = typeof req.query['playerId'] === 'string' ? req.query['playerId'] : undefined;
   res.json(progressionStore.getLeaderboard(playerId));
+});
+
+// 14. Authentic Tunisian Human Voice & Real Environmental Audio Recordings
+function isSameOriginAudioRequest(req: express.Request): boolean {
+  const originHeader = req.headers.origin;
+  if (!originHeader) return false;
+  if (isAllowedRequestOrigin(originHeader)) return true;
+  try {
+    const parsedOrigin = new URL(originHeader);
+    const forwardedHost = typeof req.headers['x-forwarded-host'] === 'string'
+      ? req.headers['x-forwarded-host'].split(',')[0]?.trim()
+      : undefined;
+    const hostHeader = forwardedHost || req.headers.host;
+    return Boolean(hostHeader && parsedOrigin.host === hostHeader);
+  } catch {
+    return false;
+  }
+}
+
+app.get('/api/audio/manifest', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(authenticAudioStore.getManifest());
+});
+
+app.get('/api/audio/file/:kind/:slotId', (req, res) => {
+  const kind = req.params['kind'] === 'voice' || req.params['kind'] === 'ambience' ? (req.params['kind'] as AudioKind) : null;
+  const slotId = req.params['slotId'] || '';
+  if (!kind || !isValidSlotId(kind, slotId)) {
+    res.status(400).json({ error: 'Invalid audio slot' });
+    return;
+  }
+  const found = authenticAudioStore.getRecordingFile(kind, slotId);
+  if (!found) {
+    res.status(404).json({ error: 'Recording not uploaded yet' });
+    return;
+  }
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Type', found.mimeType);
+  res.sendFile(found.filePath);
+});
+
+app.post(
+  '/api/audio/upload/:kind/:slotId',
+  express.raw({ type: ['audio/*', 'application/octet-stream'], limit: '12mb' }),
+  (req, res) => {
+    if (!isSameOriginAudioRequest(req)) {
+      res.status(403).json({ error: 'Forbidden origin' });
+      return;
+    }
+    const kind = req.params['kind'] === 'voice' || req.params['kind'] === 'ambience' ? (req.params['kind'] as AudioKind) : null;
+    const slotId = req.params['slotId'] || '';
+    if (!kind || !isValidSlotId(kind, slotId)) {
+      res.status(400).json({ error: 'Invalid audio slot' });
+      return;
+    }
+    const mimeHeader =
+      (typeof req.headers['x-audio-mime'] === 'string' ? req.headers['x-audio-mime'] : undefined) ||
+      req.headers['content-type'];
+    const parsedMime = normalizeMimeType(mimeHeader);
+    if (!parsedMime) {
+      res.status(400).json({ error: 'Unsupported audio format' });
+      return;
+    }
+    if (!Buffer.isBuffer(req.body) || req.body.byteLength < 64) {
+      res.status(400).json({ error: 'Empty audio recording' });
+      return;
+    }
+    const rawActor = typeof req.headers['x-actor-name'] === 'string' ? decodeURIComponent(req.headers['x-actor-name']) : undefined;
+    const rawDur = typeof req.headers['x-duration-ms'] === 'string' ? Number(req.headers['x-duration-ms']) : undefined;
+    const meta = authenticAudioStore.saveRecording({
+      kind,
+      slotId,
+      buffer: req.body,
+      mimeType: parsedMime.mimeType,
+      ext: parsedMime.ext,
+      actorName: rawActor,
+      durationMs: rawDur,
+    });
+    if (!meta) {
+      res.status(400).json({ error: 'Failed to store audio recording' });
+      return;
+    }
+    res.json({ ok: true, recording: meta, manifest: authenticAudioStore.getManifest() });
+  }
+);
+
+app.delete('/api/audio/file/:kind/:slotId', (req, res) => {
+  if (!isSameOriginAudioRequest(req)) {
+    res.status(403).json({ error: 'Forbidden origin' });
+    return;
+  }
+  const kind = req.params['kind'] === 'voice' || req.params['kind'] === 'ambience' ? (req.params['kind'] as AudioKind) : null;
+  const slotId = req.params['slotId'] || '';
+  if (!kind || !isValidSlotId(kind, slotId)) {
+    res.status(400).json({ error: 'Invalid audio slot' });
+    return;
+  }
+  authenticAudioStore.deleteRecording(kind, slotId);
+  res.json({ ok: true, manifest: authenticAudioStore.getManifest() });
 });
 
 async function startServer() {

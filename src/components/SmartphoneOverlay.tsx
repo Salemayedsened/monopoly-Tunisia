@@ -12,6 +12,7 @@ import {
   Heart,
   ListMusic,
   LogOut,
+  Mic,
   Minimize2,
   Moon,
   Music2,
@@ -49,6 +50,7 @@ import {
   GraphicsQuality,
   Language,
   MusicTrack,
+  NpcVoiceMode,
   RegionId,
   ResolvedTimeOfDay,
   ResolvedWeather,
@@ -69,8 +71,8 @@ interface SmartphoneOverlayProps {
   graphicsQuality: GraphicsQuality;
   muted: boolean;
   musicVolume: number;
+  ambientVolume: number;
   sfxVolume: number;
-  sfxMuted?: boolean;
   isPlaying: boolean;
   activeTrack: MusicTrack;
   featuredHits: MusicTrack[];
@@ -95,8 +97,11 @@ interface SmartphoneOverlayProps {
   onChangeGraphicsQuality: (q: GraphicsQuality) => void;
   onToggleMute: () => void;
   onChangeMusicVolume: (v: number) => void;
+  onChangeAmbientVolume: (v: number) => void;
   onChangeSfxVolume: (v: number) => void;
-  onToggleSfxMute?: () => void;
+  npcVoiceMode: NpcVoiceMode;
+  onChangeNpcVoiceMode: (mode: NpcVoiceMode) => void;
+  onOpenVoiceStudio?: () => void;
 }
 
 type PhoneTab = 'spotify' | 'weather' | 'settings';
@@ -120,8 +125,8 @@ export const SmartphoneOverlay: React.FC<SmartphoneOverlayProps> = ({
   graphicsQuality,
   muted,
   musicVolume,
+  ambientVolume,
   sfxVolume,
-  sfxMuted = false,
   isPlaying,
   activeTrack,
   featuredHits,
@@ -146,8 +151,11 @@ export const SmartphoneOverlay: React.FC<SmartphoneOverlayProps> = ({
   onChangeGraphicsQuality,
   onToggleMute,
   onChangeMusicVolume,
+  onChangeAmbientVolume,
   onChangeSfxVolume,
-  onToggleSfxMute,
+  npcVoiceMode,
+  onChangeNpcVoiceMode,
+  onOpenVoiceStudio,
 }) => {
   const t = TRANSLATIONS[language];
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -1195,56 +1203,65 @@ export const SmartphoneOverlay: React.FC<SmartphoneOverlayProps> = ({
                     </button>
                   </div>
 
-                  <label className="block space-y-1">
-                    <div className="flex justify-between text-[10px] text-slate-300 font-bold">
-                      <span>{t.musicVolume}</span>
-                      <span className="tabular-nums">{muted ? '0%' : `${Math.round(musicVolume * 100)}%`}</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={Math.round(musicVolume * 100)}
-                      onChange={(e) => onChangeMusicVolume(Number(e.target.value) / 100)}
-                      className="w-full accent-[#1DB954] h-1.5 bg-slate-700 rounded-lg cursor-pointer"
-                    />
-                  </label>
-
-                  <div className="pt-1 border-t border-white/10 space-y-1">
-                    <div className="flex items-center justify-between text-[10px] text-amber-300 font-bold">
-                      <span>{t.sfxVolume}</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="tabular-nums">
-                          {sfxMuted || muted ? '0%' : `${Math.round(sfxVolume * 100)}%`}
-                        </span>
-                        {onToggleSfxMute && (
-                          <button
-                            type="button"
-                            onClick={onToggleSfxMute}
-                            className={`px-2 py-0.5 rounded-md text-[9px] font-extrabold ${
-                              sfxMuted ? 'bg-[#C8102E] text-white' : 'bg-[#1DB954] text-black'
-                            }`}
-                          >
-                            {sfxMuted
-                              ? language === 'ar'
-                                ? 'مكتوم'
-                                : 'Muted'
-                              : language === 'ar'
-                              ? 'مفعّل'
-                              : 'On'}
-                          </button>
-                        )}
+                  {[
+                    { label: t.musicVolume, value: musicVolume, onChange: onChangeMusicVolume },
+                    { label: t.ambientVolume, value: ambientVolume, onChange: onChangeAmbientVolume },
+                    { label: t.sfxVolume, value: sfxVolume, onChange: onChangeSfxVolume },
+                  ].map((slider) => (
+                    <label key={slider.label} className="block space-y-1">
+                      <div className="flex justify-between text-[10px] text-slate-300 font-bold">
+                        <span>{slider.label}</span>
+                        <span className="tabular-nums">{Math.round(slider.value * 100)}%</span>
                       </div>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={sfxMuted ? 0 : Math.round(sfxVolume * 100)}
-                      onChange={(e) => onChangeSfxVolume(Number(e.target.value) / 100)}
-                      className="w-full accent-[#F59E0B] h-1.5 bg-slate-700 rounded-lg cursor-pointer"
-                    />
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={Math.round(slider.value * 100)}
+                        onChange={(e) => slider.onChange(Number(e.target.value) / 100)}
+                        className="w-full accent-[#1DB954] h-1.5 bg-slate-700 rounded-lg cursor-pointer"
+                      />
+                    </label>
+                  ))}
+                </div>
+
+                <div className="p-3 rounded-2xl bg-[#18181B] border border-white/10 space-y-2">
+                  <p className="text-[11px] font-extrabold text-slate-300">{t.npcVoiceLabel}</p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {[
+                      { id: 'regional' as NpcVoiceMode, label: t.voiceRegional },
+                      { id: 'match_ui' as NpcVoiceMode, label: t.voiceMatchUi },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          sound.phoneClick();
+                          onChangeNpcVoiceMode(opt.id);
+                        }}
+                        className={`py-2 px-2 rounded-xl border text-[10px] font-extrabold ${
+                          npcVoiceMode === opt.id
+                            ? 'bg-[#1DB954] border-[#1DB954] text-black'
+                            : 'bg-[#242429] border-white/10 text-slate-300'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
                   </div>
+                  {onOpenVoiceStudio && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.phoneClick();
+                        onOpenVoiceStudio();
+                      }}
+                      className="w-full py-2 px-2.5 rounded-xl bg-[#C8102E] hover:bg-[#a60d26] text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Mic className="w-3.5 h-3.5" />
+                      <span>{t.voiceStudioTitle}</span>
+                    </button>
+                  )}
                 </div>
               </div>
             )}

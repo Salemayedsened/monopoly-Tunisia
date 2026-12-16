@@ -1,10 +1,9 @@
 import React from 'react';
-import { Building2, Check, Compass, Home, Lock, Store, X } from 'lucide-react';
+import { Building2, Check, Compass, Home, Lock, X } from 'lucide-react';
 import { GROUP_COLORS } from '../data/boardData';
 import { TRANSLATIONS } from '../data/translations';
-import { BoardSquare, BusinessType, Language, Player, PropertyState } from '../types/game';
+import { BoardSquare, Language, Player, PropertyState } from '../types/game';
 import {
-  BUSINESS_META,
   canBuildOnSquare,
   canMortgageSquare,
   canSellBuildingOnSquare,
@@ -26,7 +25,6 @@ interface PropertyModalProps {
   onMortgage: (squareId: number) => void;
   onUnmortgage: (squareId: number) => void;
   onSellLandToBank: (squareId: number) => void;
-  onSelectBusiness?: (squareId: number, businessType: BusinessType) => void;
   onExploreWorld?: (squareId: number) => void;
 }
 
@@ -44,11 +42,9 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
   onMortgage,
   onUnmortgage,
   onSellLandToBank,
-  onSelectBusiness,
   onExploreWorld,
 }) => {
   if (!square) return null;
-  const activeBusiness: BusinessType = propertyState?.businessType || 'standard';
   const t = TRANSLATIONS[language];
   const groupStyle = square.group ? GROUP_COLORS[square.group] : null;
   const isOwner = owner?.id === currentPlayer.id;
@@ -284,56 +280,6 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
                   {t.sellPropertyToBank} (+{Math.floor(square.price * 0.7)} {t.tnd})
                 </button>
               )}
-            </div>
-          )}
-
-          {/* Tunisian Business Upgrade (Café / Artisan / Restaurant / Resort) */}
-          {isOwner && canManageCurrentTurn && square.type === 'property' && !mortgaged && onSelectBusiness && (
-            <div className="pt-3 border-t border-slate-200 space-y-2">
-              <div className="flex items-center justify-between text-xs font-extrabold text-slate-700">
-                <span className="inline-flex items-center gap-1.5">
-                  <Store className="w-3.5 h-3.5 text-[#C58B2A]" />
-                  <span>
-                    {language === 'ar'
-                      ? 'مشروع تجاري تونسي (مضاعف الإيجار)'
-                      : language === 'fr'
-                      ? 'Commerce Tunisien (Bonus Loyer)'
-                      : 'Tunisian Business License'}
-                  </span>
-                </span>
-                <span className="text-[#164E9F]">{BUSINESS_META[activeBusiness].label[language]}</span>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                {(['cafe', 'artisan', 'restaurant', 'resort'] as BusinessType[]).map((biz) => {
-                  const meta = BUSINESS_META[biz];
-                  const isCurrent = activeBusiness === biz;
-                  const affordable = currentPlayer.cash >= meta.cost;
-                  return (
-                    <button
-                      key={biz}
-                      type="button"
-                      disabled={isCurrent || !affordable}
-                      onClick={() => onSelectBusiness(square.id, biz)}
-                      className={`min-h-[44px] px-3 py-2 rounded-xl border text-start transition-all ${
-                        isCurrent
-                          ? 'bg-emerald-600 border-emerald-700 text-white font-extrabold'
-                          : 'bg-white border-slate-200 hover:border-[#C58B2A] disabled:opacity-45 text-slate-800'
-                      }`}
-                    >
-                      <span className="block text-xs font-extrabold truncate">
-                        {meta.label[language]}
-                      </span>
-                      <span className={`block text-[11px] font-bold tabular-nums ${isCurrent ? 'text-emerald-100' : 'text-amber-700'}`}>
-                        {isCurrent
-                          ? language === 'ar'
-                            ? 'نشط الآن'
-                            : 'Active'
-                          : `${meta.cost} ${t.tnd}`}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
             </div>
           )}
 

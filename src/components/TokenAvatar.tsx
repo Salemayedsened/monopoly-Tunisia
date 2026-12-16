@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Anchor, Compass, Crown, Feather, Palette, Sun } from 'lucide-react';
+import { Anchor, Compass, Crown, Feather } from 'lucide-react';
 import { TOKEN_META } from '../data/translations';
 import { Language, TokenId } from '../types/game';
 
@@ -27,8 +27,7 @@ export const TokenAvatar: React.FC<TokenAvatarProps> = ({
   active = false,
 }) => {
   const [imgError, setImgError] = useState(false);
-  const meta = TOKEN_META[token] || TOKEN_META.carthage;
-  const hasImage = Boolean(meta.image) && !imgError;
+  const meta = TOKEN_META[token];
 
   const FallbackIcon =
     token === 'chechia'
@@ -37,10 +36,6 @@ export const TokenAvatar: React.FC<TokenAvatarProps> = ({
       ? Compass
       : token === 'carthage'
       ? Anchor
-      : token === 'nomad'
-      ? Sun
-      : token === 'artist'
-      ? Palette
       : Feather;
 
   return (
@@ -50,7 +45,7 @@ export const TokenAvatar: React.FC<TokenAvatarProps> = ({
       } ${active ? 'ring-2 ring-offset-1 ring-[#C8102E] scale-105' : 'ring-1 ring-black/15'} ${className}`}
       style={{ backgroundColor: meta.color }}
     >
-      {hasImage ? (
+      {!imgError ? (
         <img
           src={meta.image}
           alt={meta.name[language]}

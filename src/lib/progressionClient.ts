@@ -1,5 +1,4 @@
 import {
-  AccessoryId,
   AchievementId,
   CharacterSkinId,
   DiceSkinId,
@@ -7,11 +6,8 @@ import {
   MissionId,
   MysteryBoxReward,
   MysteryBoxTier,
-  OutfitStyleId,
-  PetCompanionId,
   PlayerProgression,
   TokenId,
-  WeeklyMissionId,
   WheelSpinResult,
 } from '../types/game';
 
@@ -75,9 +71,6 @@ export async function syncProgressionProfile(
     token?: TokenId;
     equippedCharacterSkin?: CharacterSkinId;
     equippedDiceSkin?: DiceSkinId;
-    equippedOutfit?: OutfitStyleId;
-    equippedPet?: PetCompanionId;
-    equippedAccessory?: AccessoryId;
   }
 ): Promise<PlayerProgression | null> {
   try {
@@ -114,16 +107,7 @@ export async function claimDailyLoginReward(
 export async function reportMissionEvent(
   playerId: string,
   ownerKey: string,
-  event:
-    | 'roll'
-    | 'doubles'
-    | 'buy_property'
-    | 'build_shop'
-    | 'collect_rent'
-    | 'pass_go'
-    | 'finish_match'
-    | 'minigame_win'
-    | 'business_upgrade'
+  event: 'roll' | 'doubles' | 'buy_property' | 'build_shop' | 'collect_rent' | 'pass_go' | 'finish_match'
 ): Promise<PlayerProgression | null> {
   try {
     const res = await fetch(`/api/progression/${encodeURIComponent(playerId)}/mission-event`, {
@@ -220,58 +204,6 @@ export async function buyOrEquipSkinApi(
   });
   const data = await res.json().catch(() => ({}));
   return { ok: res.ok, ...data };
-}
-
-export async function claimWeeklyMissionReward(
-  playerId: string,
-  ownerKey: string,
-  missionId: WeeklyMissionId
-): Promise<PlayerProgression | null> {
-  const res = await fetch(`/api/progression/${encodeURIComponent(playerId)}/claim-weekly`, {
-    method: 'POST',
-    headers: makeHeaders(ownerKey),
-    body: JSON.stringify({ missionId }),
-  });
-  if (!res.ok) return null;
-  const data = (await res.json()) as { progression?: PlayerProgression };
-  return data.progression ?? null;
-}
-
-export async function buyOrEquipCosmeticApi(
-  playerId: string,
-  ownerKey: string,
-  kind: 'outfit' | 'pet' | 'accessory',
-  itemId: string
-): Promise<{ ok: boolean; progression?: PlayerProgression; error?: string }> {
-  const res = await fetch(`/api/progression/${encodeURIComponent(playerId)}/buy-cosmetic`, {
-    method: 'POST',
-    headers: makeHeaders(ownerKey),
-    body: JSON.stringify({ kind, itemId }),
-  });
-  const data = await res.json().catch(() => ({}));
-  return { ok: res.ok, ...data };
-}
-
-export async function recordTournamentWinApi(
-  playerId: string,
-  ownerKey: string,
-  kind: 'duelWin' | 'cupWin'
-): Promise<{
-  ok: boolean;
-  earned?: { coins: number; diamonds: number; tournamentPoints: number };
-  progression?: PlayerProgression;
-} | null> {
-  try {
-    const res = await fetch(`/api/progression/${encodeURIComponent(playerId)}/tournament-win`, {
-      method: 'POST',
-      headers: makeHeaders(ownerKey),
-      body: JSON.stringify({ kind }),
-    });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
-  }
 }
 
 export async function claimSeasonTierApi(

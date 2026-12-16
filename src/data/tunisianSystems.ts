@@ -272,28 +272,23 @@ export const INTERACTIVE_CHARACTERS: Record<InteractiveCharacterId, InteractiveC
     id: 'robot',
     voiceSlot: 'char_robot',
     name: { ar: 'قرطاج بوت', fr: 'Carthage-Bot', en: 'Carthage-Bot' },
-    role: { ar: 'الروبوت التونسي المرح', fr: 'Robot Compagnon Tunisien', en: 'Playful Tunisian Robot' },
+    role: { ar: 'الروبوت المرافق الذكي', fr: 'Robot Compagnon', en: 'Companion Robot' },
     accentColor: '#10B981',
     phrases: [
       {
-        ar: 'عسلامة يا بطل! أنا قرطاج بوت، جبتلك قهوة بالنعناع وضحكة تونسية م القاع!',
-        fr: 'Asslema champion ! Carthage-Bot est chaud bouillant pour rigoler et gagner !',
-        en: 'Asslema champ! Carthage-Bot is booted up with Tunisian jokes and good luck!',
+        ar: 'أهلاً يا زعيم! أنا قرطاج بوت، ديما معاك باش نربحو الدينارات والأنشطة!',
+        fr: 'Salut chef ! Je suis Carthage-Bot, prêt à booster tes dinars et défis !',
+        en: 'Hey boss! I’m Carthage-Bot, synced up to help you win dinars & challenges!',
       },
       {
-        ar: 'يا سيدي اسمع ها الفدلكة: النّرد اليوم يحب الشّاشية والتّاي، ارمي وتشوف الزّهر!',
-        fr: 'Petite blague : aujourd’hui les dés adorent le thé à la menthe, lance-les !',
-        en: 'Fun fact: the dice love mint tea today — roll them and watch the magic!',
+        ar: 'نصيحة سريعة: اشري الأراضي اللي تعمل بيهم مجموعة كاملة وزيد دخل السوق وضربات الجزاء!',
+        fr: 'Astuce : complète tes groupes de couleurs et tente le souk ou les tirs au but !',
+        en: 'Pro tip: complete color sets early and boost cash via Souk trades & Penalties!',
       },
       {
-        ar: 'كان جارتك غلّات الكراء في سيدي بوسعيد، قوللها قرطاج بوت قالك باللطف برك!',
-        fr: 'Si le loyer à Sidi Bou Saïd pique un peu, dis que Carthage-Bot t’a envoyé !',
-        en: 'If Sidi Bou Said rent stings, tell them Carthage-Bot vouches for a discount!',
-      },
-      {
-        ar: 'الزّهر متاعك ينوّر كيف الفانوس في ساحة النافورة، كمل يا معلم!',
-        fr: 'Ta chance brille autant que les lanternes autour de la fontaine !',
-        en: 'Your luck is shining bright like the plaza fountain lanterns — keep going!',
+        ar: 'شفت الزهر متاعك؟ كمل المغامرات التونسية وافتح الصناديق بش تزيد العملات!',
+        fr: 'Belle lancée ! Enchaîne les mini-jeux tunisiens pour gagner pièces et diamants !',
+        en: 'Nice momentum! Play Tunisian activities to stack coins and diamonds fast!',
       },
     ],
   },
@@ -645,79 +640,6 @@ export function drawTunisianRandomEvent(turnNumber: number): TunisianRandomEvent
       tndDelta: 80,
       coinsDelta: 40,
     },
-    {
-      id: `evt_artisan_${turnNumber}`,
-      kind: 'market_surge',
-      title: {
-        ar: 'مهرجان الحرف اليدوية بسيدي بوسعيد!',
-        fr: 'Foire Artisanale de Sidi Bou Saïd !',
-        en: 'Sidi Bou Artisan Craft Fair!',
-      },
-      description: {
-        ar: 'إقبال كبير على الفخار والشاشية والأسواق الحرفية! أصحاب الأسواق الحرفية يحصدون أرباحاً مضاعفة.',
-        fr: 'Forte demande sur la céramique et les chéchias ! Les ateliers artisanaux empochent une prime.',
-        en: 'Huge demand for handwoven crafts and chechias! Artisan business owners collect extra dividends.',
-      },
-      characterId: 'merchant',
-      characterLine: {
-        ar: 'اليوم مهرجان الحرفيين — ربح إضافي +60 د.ت وعلاوة لكل سوق حرفي!',
-        fr: 'Vive la foire artisanale — +60 TND plus un bonus par atelier souk !',
-        en: 'Artisan craft boom — +60 TND plus a bonus for every Artisan business!',
-      },
-      voiceSlot: 'char_merchant',
-      tndDelta: 60,
-      coinsDelta: 45,
-      bonusPerBusiness: 'artisan',
-    },
-    {
-      id: `evt_tourism_${turnNumber}`,
-      kind: 'prize_surprise',
-      title: {
-        ar: 'موسم السياحة الذهبي في الحمامات وجربة!',
-        fr: 'Haute Saison Touristique à Hammamet & Djerba !',
-        en: 'Golden Summer Tourism Boom!',
-      },
-      description: {
-        ar: 'الفنادق والمنتجعات كاملة العدد والسياح يستمتعون بالشواطئ! علاوة إضافية لمالكي المنتجعات السياحية.',
-        fr: 'Les complexes hôteliers affichent complet ! Bonus spécial pour chaque Resort.',
-        en: 'Hotels and coastal beaches are packed! Extra payout for Resort business owners.',
-      },
-      characterId: 'cafe',
-      characterLine: {
-        ar: 'مرحباً بالسياح في تونس الخضراء! هاك 90 د.ت وبونيس للمنتجعات!',
-        fr: 'Bienvenue en Tunisie ! +90 TND et prime pour chaque complexe !',
-        en: 'Coastal boom is here! Enjoy +90 TND and Resort dividends!',
-      },
-      voiceSlot: 'char_cafe',
-      tndDelta: 90,
-      coinsDelta: 50,
-      diamondsDelta: 1,
-      bonusPerBusiness: 'resort',
-    },
-    {
-      id: `evt_sandstorm_${turnNumber}`,
-      kind: 'prize_surprise',
-      title: {
-        ar: 'عاصفة رملية وقافلة توزر!',
-        fr: 'Tempête de Sable & Caravane de Tozeur !',
-        en: 'Sahara Sandstorm Caravan!',
-      },
-      description: {
-        ar: 'هبوب رياح صحراوية قوية على الجنوب، لكن القافلة وصلت للواحة بسلام مع تمور دقلة النور!',
-        fr: 'Une tempête souffle sur le Sahara, mais votre caravane atteint l’oasis avec des dattes dorées !',
-        en: 'Desert winds sweep the south, yet your caravan reaches Tozeur oasis safely with golden dates!',
-      },
-      characterId: 'desert',
-      characterLine: {
-        ar: 'وصلت القافلة بسلامة للواحة! استلم 75 د.ت ودفّي روحك بتاي الصحراء!',
-        fr: 'Caravane saine et sauve ! Empoche 75 TND avec un thé du désert !',
-        en: 'Caravan safe in the oasis! Collect 75 TND and warm desert mint tea!',
-      },
-      voiceSlot: 'char_desert',
-      tndDelta: 75,
-      coinsDelta: 35,
-      bonusPerBusiness: 'cafe',
-    },
   ];
 
   return pool[Math.floor(Math.random() * pool.length)];
@@ -772,262 +694,44 @@ export function createInitialCoopMission(index = 0): CoopMissionState {
   };
 }
 
-export type RobotEventKind =
-  | 'welcome'
-  | 'roll'
-  | 'buy'
-  | 'rent'
-  | 'jail'
-  | 'win'
-  | 'lose'
-  | 'activity'
-  | 'region_desert'
-  | 'region_coast'
-  | 'region_historic'
-  | 'region_urban'
-  | 'idle';
-
-const lastPickedQuipByEvent: Partial<Record<RobotEventKind, number>> = {};
-
-export function pickRobotQuip(ctx: {
-  event: RobotEventKind;
-  squareName?: string;
-  playerName?: string;
-  cash?: number;
-}): LocalizedText {
-  const sq = ctx.squareName || '';
-  const pName = ctx.playerName || '';
-
-  const bank: Record<RobotEventKind, LocalizedText[]> = {
-    welcome: [
-      {
-        ar: 'عسلامة يا بطل! مرحبا بيك مع قرطاج بوت في تونس المزيانة — حضّر روحك للضحك والربح!',
-        fr: 'Asslema ! Bienvenue avec Carthage-Bot en Tunisie — prêt pour le rire et la victoire !',
-        en: 'Asslema! Welcome with Carthage-Bot to vibrant Tunisia — get ready to laugh and win!',
-      },
-      {
-        ar: 'أهلاً وسهلاً! حنبعل راكب الفيل متاعو يستنّى فيك في السّاحة — هيّا نورّيوهم اللعب التونسي!',
-        fr: 'Bienvenue ! Hannibal sur son éléphant t’attend sur la place — montrons qui est le patron !',
-        en: 'Welcome! Hannibal on his mighty elephant is waiting in the plaza — let’s roll!',
-      },
-      {
-        ar: 'يا مرحبا! العلم يرفرف والنافورة تغنّي — اليوم عندنا مغامرة ما تتنساش في تونس!',
-        fr: 'Marhaba ! Le drapeau flotte et la fontaine chante — quelle belle partie nous attend !',
-        en: 'Marhaba! The flag flies high and the fountain sings — epic Tunisia adventure ahead!',
-      },
-    ],
-    roll: [
-      {
-        ar: `برّا يا نرد، ورّينا زهر التوانسة!${sq ? ` عيني على ${sq}!` : ''}`,
-        fr: `Roule le dé, montre-nous la chance tunisienne !${sq ? ` Cap sur ${sq} !` : ''}`,
-        en: `Roll those dice and show that Tunisian luck!${sq ? ` Eyes on ${sq}!` : ''}`,
-      },
-      {
-        ar: 'سخّن يديك يا معلم، الرّمية هذي فيها ريحة دبل ستّات والدينارات!',
-        fr: 'Chauffe tes mains chef, ce lancer sent bon le double six et les dinars !',
-        en: 'Warm up those hands boss — this roll smells like lucky doubles and dinars!',
-      },
-      {
-        ar: 'النّرد طار في السّما! انشاء الله ما يطيحش في كراء سيدي بوسعيد الغالي هاها!',
-        fr: 'Les dés s’envolent ! Pourvu qu’ils évitent un gros loyer à Sidi Bou Saïd haha !',
-        en: 'Dice airborne! Just please avoid a spicy rent bill haha!',
-      },
-      {
-        ar: 'هاو النّرد يدور كيف الفلّوكة في بنزرت — شوف فين باش نحطّو السّاق اليوم!',
-        fr: 'Les dés tournent comme une barque à Bizerte — voyons où l’on débarque !',
-        en: 'Dice spinning like a Bizerte boat — let’s see where we land!',
-      },
-      {
-        ar: 'يا زهر يا زهر! حتّى الجمل في السّاحة وقف يتفرّج في الرّمية متاعك!',
-        fr: 'Quelle tension ! Même le dromadaire de la place s’est arrêté pour regarder ton jet !',
-        en: 'Even the camel in the plaza stopped walking to watch your roll!',
-      },
-    ],
-    buy: [
-      {
-        ar: `مبروك يا ${pName || 'زعيم'}! ${sq || 'العقار'} ولى في جيبك — كاس تاي بالنعناع على حسابك اليوم!`,
-        fr: `Bravo ${pName || 'chef'} ! ${sq || 'Ce bien'} est à toi — tournée de thé à la menthe !`,
-        en: `Congrats ${pName || 'boss'}! ${sq || 'That property'} is yours — mint tea is on you!`,
-      },
-      {
-        ar: `صفقة مذهّبة! كان شريت ${sq || 'البلاصة هذي'}، قريب تولّي باي تونس الكبير!`,
-        fr: `Affaire en or ! Avec ${sq || 'ce terrain'}, tu deviens le vrai Bey de la partie !`,
-        en: `Golden deal! Owning ${sq || 'that spot'} puts you right on the throne!`,
-      },
-      {
-        ar: `سجّل عندك يا تاريخ! ${sq || 'الملك الجديد'} تكتب باسمك، خلّي المنافسين يعضّو صوابعهم!`,
-        fr: `Notez bien ! ${sq || 'Ce bien'} passe sous ton pavillon, les rivaux vont trembler !`,
-        en: `Put it in the history books! ${sq || 'This gem'} is officially yours!`,
-      },
-      {
-        ar: 'برافو! استثمار نظيف كيف زيت الزيتون الصفاقسي البكر!',
-        fr: 'Bravo ! Un investissement aussi pur que l’huile d’olive de Sfax !',
-        en: 'Bravo! An investment smoother than pure Sfax olive oil!',
-      },
-    ],
-    rent: [
-      {
-        ar: 'أوووف! الكراء هذا يوجّع في الضّرسة! اما ما تخافش، توّ نرجّعوه في التحدّي الجاي!',
-        fr: 'Ouff ! Ce loyer pique sévère ! Pas de panique, on se refait au prochain défi !',
-        en: 'Ouch! That rent stung hard — don’t worry, we’ll win it right back!',
-      },
-      {
-        ar: 'طارت الدينارات كيف السّردينة م الشّبكة! هيّا العب نشاط تونسي وعمّر الجيب!',
-        fr: 'Les dinars filent vite ! Lance vite une activité tunisienne pour recharger !',
-        en: 'Dinars flew fast! Jump into a Tunisian Activity to refill your wallet!',
-      },
-      {
-        ar: 'يا ساتر يا ربّي، صاحب الدار ما يرحمش! خلّصتو بالضحكة والقلب صافي هاها!',
-        fr: 'Aïe aïe, le propriétaire ne plaisante pas ! Garde le sourire quand même haha !',
-        en: 'Whoa, no mercy from the landlord! Pay with a smile haha!',
-      },
-      {
-        ar: 'كراء بالسّوم العالي! اما قرطاج بوت ديما في ظهرك يا صاحبي!',
-        fr: 'Loyer salé ! Mais Carthage-Bot reste toujours de ton côté mon ami !',
-        en: 'Pricey rent bill! Luckily Carthage-Bot always has your back!',
-      },
-    ],
-    jail: [
-      {
-        ar: 'هاها! شدّوك في باردو! خذ كرسي في الزنزانة واستمتع بخرير النافورة م الشبّاك!',
-        fr: 'Haha ! Coincé au Bardo ! Installe-toi bien et écoute la fontaine par la fenêtre !',
-        en: 'Haha! Busted in Bardo! Pull up a chair and listen to the plaza fountain!',
-      },
-      {
-        ar: 'الحارس مراد قالّك ممنوع الهروب — يا تجيب دبل يا تحط خمسين دينار فوق الطاولة!',
-        fr: 'Le gardien Mourad veille ! Fais un double ou sors vite tes 50 TND !',
-        en: 'Warden Mourad locked the gate! Roll doubles or drop 50 TND bail!',
-      },
-      {
-        ar: 'مش مشكلة يا بطل، حتى أبطال قرطاج يرتاحو نهار في الحبس وبعدها يرجعو أقوى!',
-        fr: 'Courage ! Même les stratèges de Carthage prennent parfois une pause au Bardo !',
-        en: 'No sweat champ, even Carthage legends take a breather before their comeback!',
-      },
-    ],
-    win: [
-      {
-        ar: `زغرتولنا يا توانسة! مبروووك يا ${pName || 'بطل'} — اليوم وليت سلطان Monopoly Tunisia عن جدارة!`,
-        fr: `Youyou ! Félicitations ${pName || 'champion'} — tu es le grand maître de Tunisie aujourd’hui !`,
-        en: `Celebrate! Congrats ${pName || 'champion'} — you conquered Tunisia in style!`,
-      },
-      {
-        ar: 'يا معلم يا عالمي! حنبعل والفيل يصفّقولك في وسط السّاحة — الفوز ليك بالضحكة والذكاء!',
-        fr: 'Légendaire ! Même Hannibal et son éléphant t’applaudissent au centre de la place !',
-        en: 'Legendary win! Hannibal and his elephant are saluting you in the plaza!',
-      },
-      {
-        ar: 'بيب بوب! قرطاج بوت يرفعلك الشّاشية الحمراء — ملك الدينارات بلا منازع!',
-        fr: 'Bip boop ! Carthage-Bot lève sa chéchia devant le roi incontesté des dinars !',
-        en: 'Beep boop! Carthage-Bot tips his red chechia to the undisputed dinar champion!',
-      },
-    ],
-    lose: [
-      {
-        ar: 'أييييا! تغشّش قرطاج بوت عليك خاطر الجيبة تفرّغت! عادي يا خويا، الطّرح الجاي ناخذو الثار!',
-        fr: 'Aïe aïe ! Carthage-Bot fait la grimace pour ce revers — mais on prendra notre revanche !',
-        en: 'Oh no! Carthage-Bot is comically grumpy about that loss — time for an epic rematch!',
-      },
-      {
-        ar: 'لا لا يا معلم، الإفلاس يوجّع! اشرب كاس تاي بالنعناع وعوّد جولة جديدة توا تغلبهم الكل!',
-        fr: 'Oups, la caisse est vide ! Prends un thé à la menthe et relance une nouvelle manche !',
-        en: 'Oof, empty pockets! Grab a mint tea and start a fresh round to crush them!',
-      },
-      {
-        ar: 'يا حسرة على الدينارات اللي طارت! قرطاج بوت مقلّق شوية اما واثق فيك ترجع أقوى!',
-        fr: 'Quel dommage pour ces dinars envolés ! Carthage-Bot râle un peu mais croit en toi !',
-        en: 'Alas for those flying dinars! Carthage-Bot grumbles a bit, then cheers for your comeback!',
-      },
-    ],
-    activity: [
-      {
-        ar: 'يعطيك الصّحة! الأنشطة التونسية خلّات الجيبة ترنّ بالدينارات والعملات!',
-        fr: 'Bien joué ! Les activités tunisiennes font chanter ta caisse !',
-        en: 'Awesome job! Tunisian activities keep your wallet jingling!',
-      },
-      {
-        ar: 'برّا كمل هكّا يا وحش — سوق وملاعب وصيد وتريڤيا، ماعادش يوقفك حد!',
-        fr: 'Continue comme ça — entre souk, foot et quiz, personne ne peut t’arrêter !',
-        en: 'Keep crushing those activities — nobody can catch you now!',
-      },
-    ],
-    region_desert: [
-      {
-        ar: 'دخلنا للصحراء التونسية الذهبية! حضّر الشّاشية، الرّيح يهبّ والعود يعزف لحن الجنوب!',
-        fr: 'Cap sur le Sahara doré ! Mets la chéchia, le vent du sud et le oud nous accompagnent !',
-        en: 'Entered the golden Tunisian desert! Desert wind and southern oud fill the air!',
-      },
-      {
-        ar: 'مرحبا بيك في واحات توزر ودوز! الجمل جاهز ودقلة النّور تستنّى فينا!',
-        fr: 'Bienvenue dans les oasis de Tozeur ! Le dromadaire et les dattes sont prêts !',
-        en: 'Welcome to Tozeur oasis! Camels and golden Deglet Nour await!',
-      },
-    ],
-    region_coast: [
-      {
-        ar: 'يا سلام ع السّاحل والبحر الفيروزي! اسمع صوت الموج والمالوف التونسي المنعش!',
-        fr: 'Quelle brise sur la côte tunisienne ! Écoute les vagues et le malouf doux !',
-        en: 'Mediterranean breeze! Hear the turquoise sea waves and coastal Tunisian melody!',
-      },
-      {
-        ar: 'من سيدي بوسعيد لجربة والمنستير — الهوا البحري يردّ الرّوح في اللّعب!',
-        fr: 'De Sidi Bou Saïd à Djerba — l’air marin redonne de l’élan à ta partie !',
-        en: 'From Sidi Bou Said to Djerba — fresh sea breeze powers your next move!',
-      },
-    ],
-    region_historic: [
-      {
-        ar: 'وصلنا للمدينة العتيقة والقيروان! اسمع الدربوكة والزربية التونسية مزيّنة الساحة!',
-        fr: 'Arrivée dans la Médina historique ! Les rythmes de darbouka animent la place !',
-        en: 'Inside the historic Medina! Darbouka rhythms and woven carpets set the mood!',
-      },
-      {
-        ar: 'عاصمة الأغالبة وقرطاج العريقة ترحّب بيك — تاريخ وحضارة وربح انشاء الله!',
-        fr: 'Kairouan et Carthage t’accueillent — histoire, prestige et beaux gains en vue !',
-        en: 'Ancient Carthage and Kairouan welcome you — history and big wins await!',
-      },
-    ],
-    region_urban: [
-      {
-        ar: 'وصلنا لتونس العاصمة! التاكسي الأصفر والموسيقى الحية والنافورة ينوّرو وسط المدينة!',
-        fr: 'Retour à Tunis Capitale ! Taxis jaunes, musique vive et fontaine animée !',
-        en: 'Back in vibrant Tunis! Yellow taxis, lively grooves, and the bustling plaza!',
-      },
-    ],
-    idle: [
-      {
-        ar: 'تسمع في صوت خرير النافورة والبط يعوم؟ السّاحة اليوم تحفة حقيقية!',
-        fr: 'Tu entends la fontaine et vois les canards nager ? Quelle belle place centrale !',
-        en: 'Hear the fountain trickle and watch the ducks swim? The central plaza feels alive!',
-      },
-      {
-        ar: 'شوف علم تونس يرفرف مضوّي فوق السّاحة وحنبعل فوق الفيل متاعو يحرس البلاد!',
-        fr: 'Regarde le drapeau tunisien illuminé qui flotte et Hannibal sur son éléphant !',
-        en: 'Look at the lit Tunisian flag waving high and Hannibal riding his majestic elephant!',
-      },
-      {
-        ar: 'فدلكة تونسية: واحد سأل قرطاج بوت وقتاش نشري المرسى؟ قالو كي تربح التّحدّي ولا تغلّبني في الطاولة هاها!',
-        fr: 'Blague de Carthage-Bot : pourquoi le flamant sourit-il ? Parce qu’il a acheté Djerba avant tout le monde !',
-        en: 'Carthage-Bot joke: why did the duck swim faster? It heard someone was about to pass GO!',
-      },
-    ],
-  };
-
-  const options = bank[ctx.event] ?? bank.idle;
-  const prevIdx = lastPickedQuipByEvent[ctx.event] ?? -1;
-  let nextIdx = Math.floor(Math.random() * options.length);
-  if (options.length > 1 && nextIdx === prevIdx) {
-    nextIdx = (nextIdx + 1) % options.length;
-  }
-  lastPickedQuipByEvent[ctx.event] = nextIdx;
-  return options[nextIdx];
-}
-
 export function getRobotComment(ctx: {
-  event: RobotEventKind;
+  event: 'welcome' | 'roll' | 'buy' | 'rent' | 'jail' | 'activity' | 'idle';
   squareName?: string;
   playerName?: string;
   cash?: number;
 }): LocalizedText {
-  return pickRobotQuip(ctx);
+  switch (ctx.event) {
+    case 'buy':
+      return {
+        ar: `مبروك ${ctx.playerName || ''}! امتلاك ${ctx.squareName || 'العقار'} خطوة ذكية لبناء إمبراطورية تونس!`,
+        fr: `Bravo ! Acheter ${ctx.squareName || 'ce bien'} est un coup stratégique en or !`,
+        en: `Smart move! Buying ${ctx.squareName || 'this property'} builds real momentum!`,
+      };
+    case 'rent':
+      return {
+        ar: 'آي! دفعت إيجار ثقيل، افتح الأنشطة التونسية باش تعوّض الدينارات بسرعة!',
+        fr: 'Aïe ! Loyer salé — lance vite une activité tunisienne pour refaire ton solde !',
+        en: 'Ouch, pricey rent! Play a Tunisian Activity to win back those dinars fast!',
+      };
+    case 'jail':
+      return {
+        ar: 'تشدّيت في باردو؟ خذ نفس، جرّب الدبل ولا العب تحديات النشاط حتى يجي دورك!',
+        fr: 'Coincé au Bardo ? Tente un double ou reste prêt avec 50 TND de caution !',
+        en: 'Locked in Bardo? Roll for doubles or prepare 50 TND bail when ready!',
+      };
+    case 'activity':
+      return {
+        ar: 'أداء عالمي! الأنشطة التونسية تزيدك دينارات وعملات وتخلّيك متقدّم ع المنافسين!',
+        fr: 'Super performance ! Les activités te rapportent dinars, pièces et prestige !',
+        en: 'Awesome run! Tunisian activities keep your dinars and coins stacked!',
+      };
+    case 'roll':
+      return {
+        ar: `النرد دار! خلّينا نشوفو المحطة الجاية${ctx.squareName ? ` في ${ctx.squareName}` : ''} وين توصّلنا!`,
+        fr: `Les dés roulent ! Voyons ce qui t’attend${ctx.squareName ? ` à ${ctx.squareName}` : ''} !`,
+        en: `Dice rolling! Let’s see what’s waiting${ctx.squareName ? ` at ${ctx.squareName}` : ''}!`,
+      };
+    default:
+      return pickCharacterLine('robot');
+  }
 }
-

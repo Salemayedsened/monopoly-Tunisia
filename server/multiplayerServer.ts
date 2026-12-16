@@ -2,15 +2,11 @@ import crypto from 'node:crypto';
 import type http from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import type {
-  AccessoryId,
   AIDifficulty,
   CharacterSkinId,
   ChatMessage,
   CoopMissionState,
-  EmoteId,
   GameState,
-  OutfitStyleId,
-  PetCompanionId,
   PublicRoomSummary,
   RoomPeer,
   RoomState,
@@ -19,41 +15,15 @@ import type {
 import { createInitialCoopMission } from '../src/data/tunisianSystems.ts';
 import { isAllowedRequestOrigin } from './oauthHelpers.ts';
 
-const VALID_TOKENS: ReadonlySet<TokenId> = new Set([
-  'carthage',
-  'chechia',
-  'fennec',
-  'falcon',
-  'nomad',
-  'artist',
-]);
+const VALID_TOKENS: ReadonlySet<TokenId> = new Set(['carthage', 'chechia', 'fennec', 'falcon']);
 const VALID_SKINS: ReadonlySet<CharacterSkinId> = new Set([
   'classic',
   'golden_emperor',
   'obsidian_commander',
   'royal_purple',
 ]);
-const VALID_OUTFITS: ReadonlySet<OutfitStyleId> = new Set([
-  'classic',
-  'jebba',
-  'chechia_suit',
-  'modern',
-]);
-const VALID_PETS: ReadonlySet<PetCompanionId> = new Set([
-  'none',
-  'fennec_pet',
-  'falcon_pet',
-  'camel_pet',
-]);
-const VALID_ACCESSORIES: ReadonlySet<AccessoryId> = new Set([
-  'none',
-  'sunglasses',
-  'lantern',
-  'chechia',
-]);
-const VALID_EMOTES: ReadonlySet<EmoteId> = new Set(['dance', 'laugh', 'wave', 'victory']);
 const VALID_DIFFICULTIES: ReadonlySet<AIDifficulty> = new Set(['casual', 'strategist', 'tycoon']);
-const SEAT_IDS = ['p_1', 'p_2', 'p_3', 'p_4', 'p_5', 'p_6'] as const;
+const SEAT_IDS = ['p_1', 'p_2', 'p_3', 'p_4'] as const;
 
 interface ServerPeer extends RoomPeer {
   reconnectKey: string;
@@ -67,7 +37,7 @@ interface ServerRoom {
   title: string;
   isPublic: boolean;
   hostClientId: string;
-  maxPlayers: 2 | 3 | 4 | 5 | 6;
+  maxPlayers: 2 | 3 | 4;
   fillWithAI: boolean;
   aiDifficulty: AIDifficulty;
   started: boolean;
@@ -101,29 +71,6 @@ function sanitizeSkin(raw: unknown, fallback: CharacterSkinId = 'classic'): Char
   return typeof raw === 'string' && VALID_SKINS.has(raw as CharacterSkinId)
     ? (raw as CharacterSkinId)
     : fallback;
-}
-
-function sanitizeOutfit(raw: unknown, fallback: OutfitStyleId = 'classic'): OutfitStyleId {
-  return typeof raw === 'string' && VALID_OUTFITS.has(raw as OutfitStyleId)
-    ? (raw as OutfitStyleId)
-    : fallback;
-}
-
-function sanitizePet(raw: unknown, fallback: PetCompanionId = 'none'): PetCompanionId {
-  return typeof raw === 'string' && VALID_PETS.has(raw as PetCompanionId)
-    ? (raw as PetCompanionId)
-    : fallback;
-}
-
-function sanitizeAccessory(raw: unknown, fallback: AccessoryId = 'none'): AccessoryId {
-  return typeof raw === 'string' && VALID_ACCESSORIES.has(raw as AccessoryId)
-    ? (raw as AccessoryId)
-    : fallback;
-}
-
-function sanitizeMaxPlayers(raw: unknown, fallback: 2 | 3 | 4 | 5 | 6 = 4): 2 | 3 | 4 | 5 | 6 {
-  if (raw === 2 || raw === 3 || raw === 4 || raw === 5 || raw === 6) return raw;
-  return fallback;
 }
 
 function sanitizeRoomTitle(raw: unknown, hostName: string): string {
@@ -177,9 +124,6 @@ function serializeRoom(room: ServerRoom): RoomState {
       speaking: p.speaking,
       connected: p.connected,
       characterSkin: p.characterSkin,
-      outfit: p.outfit,
-      pet: p.pet,
-      accessory: p.accessory,
     })),
     chatMessages: room.chatMessages.slice(-40),
     coopMission: room.coopMission,
@@ -415,12 +359,7 @@ export class MultiplayerServer {
       }
 
       case 'room:quick_match': {
-        const preferredMax = sanitizeMaxPlayers(msg['maxPlayers'], 4);
-        const candidates = this.getPublicRooms();
-        const open =
-          preferredMax === 2
-            ? candidates.find((r) => r.maxPlayers === 2) || candidates[0]
-            : candidates[0];
+        const open = this.getPublicRooms()[0];
         if (open) {
           this.handleMessage(ws, {
             ...msg,
@@ -432,8 +371,8 @@ export class MultiplayerServer {
             ...msg,
             type: 'room:create',
             isPublic: true,
-            maxPlayers: preferredMax,
-            fillWithAI: msg['fillWithAI'] !== false,
+            maxPlayers: 4,
+            fillWithAI: true,
           });
         }
         return;
@@ -447,7 +386,10 @@ export class MultiplayerServer {
           typeof msg['reconnectKey'] === 'string' && msg['reconnectKey'].length >= 8
             ? msg['reconnectKey'].slice(0, 64)
             : crypto.randomBytes(16).toString('hex');
-        const maxPlayers = sanitizeMaxPlayers(msg['maxPlayers'], 4);
+        const maxPlayers =
+          msg['maxPlayers'] === 2 || msg['maxPlayers'] === 3 || msg['maxPlayers'] === 4
+            ? msg['maxPlayers']
+            : 4;
         const hostName = sanitizeName(msg['name'], 'Hannibal Barca');
 
         const hostPeer: ServerPeer = {
@@ -461,9 +403,6 @@ export class MultiplayerServer {
           speaking: false,
           connected: true,
           characterSkin: sanitizeSkin(msg['characterSkin'], 'classic'),
-          outfit: sanitizeOutfit(msg['outfit'], 'classic'),
-          pet: sanitizePet(msg['pet'], 'none'),
-          accessory: sanitizeAccessory(msg['accessory'], 'none'),
           reconnectKey,
           ws,
           disconnectTimer: null,
@@ -534,15 +473,6 @@ export class MultiplayerServer {
           if (msg['characterSkin'] !== undefined) {
             existingPeer.characterSkin = sanitizeSkin(msg['characterSkin'], existingPeer.characterSkin);
           }
-          if (msg['outfit'] !== undefined) {
-            existingPeer.outfit = sanitizeOutfit(msg['outfit'], existingPeer.outfit);
-          }
-          if (msg['pet'] !== undefined) {
-            existingPeer.pet = sanitizePet(msg['pet'], existingPeer.pet);
-          }
-          if (msg['accessory'] !== undefined) {
-            existingPeer.accessory = sanitizeAccessory(msg['accessory'], existingPeer.accessory);
-          }
           meta.clientId = existingPeer.clientId;
           meta.roomCode = room.code;
           room.updatedAt = Date.now();
@@ -585,7 +515,7 @@ export class MultiplayerServer {
         const takenTokens = new Set(room.peers.map((p) => p.token));
         const preferredToken = sanitizeToken(msg['token'], 'chechia');
         const fallbackToken =
-          (['carthage', 'chechia', 'fennec', 'falcon', 'nomad', 'artist'] as TokenId[]).find(
+          (['carthage', 'chechia', 'fennec', 'falcon'] as TokenId[]).find(
             (tk) => !takenTokens.has(tk)
           ) || preferredToken;
         const assignedToken = takenTokens.has(preferredToken) ? fallbackToken : preferredToken;
@@ -603,9 +533,6 @@ export class MultiplayerServer {
           speaking: false,
           connected: true,
           characterSkin: sanitizeSkin(msg['characterSkin'], 'classic'),
-          outfit: sanitizeOutfit(msg['outfit'], 'classic'),
-          pet: sanitizePet(msg['pet'], 'none'),
-          accessory: sanitizeAccessory(msg['accessory'], 'none'),
           reconnectKey: newReconnectKey,
           ws,
           disconnectTimer: null,
@@ -649,15 +576,6 @@ export class MultiplayerServer {
         if (typeof msg['characterSkin'] === 'string') {
           peer.characterSkin = sanitizeSkin(msg['characterSkin'], peer.characterSkin);
         }
-        if (typeof msg['outfit'] === 'string') {
-          peer.outfit = sanitizeOutfit(msg['outfit'], peer.outfit);
-        }
-        if (typeof msg['pet'] === 'string') {
-          peer.pet = sanitizePet(msg['pet'], peer.pet);
-        }
-        if (typeof msg['accessory'] === 'string') {
-          peer.accessory = sanitizeAccessory(msg['accessory'], peer.accessory);
-        }
         if (peer.clientId === room.hostClientId && !room.started) {
           if (typeof msg['isPublic'] === 'boolean') {
             room.isPublic = msg['isPublic'];
@@ -665,9 +583,10 @@ export class MultiplayerServer {
           if (typeof msg['title'] === 'string') {
             room.title = sanitizeRoomTitle(msg['title'], peer.name);
           }
-          const reqMax = sanitizeMaxPlayers(msg['maxPlayers'], room.maxPlayers);
-          if (msg['maxPlayers'] !== undefined && reqMax >= room.peers.length) {
-            room.maxPlayers = reqMax;
+          if (msg['maxPlayers'] === 2 || msg['maxPlayers'] === 3 || msg['maxPlayers'] === 4) {
+            if (msg['maxPlayers'] >= room.peers.length) {
+              room.maxPlayers = msg['maxPlayers'];
+            }
           }
           if (typeof msg['fillWithAI'] === 'boolean') {
             room.fillWithAI = msg['fillWithAI'];
@@ -708,57 +627,6 @@ export class MultiplayerServer {
         }
         room.updatedAt = now;
         this.broadcastRoom(room, { type: 'chat:message', message: chatMsg });
-        return;
-      }
-
-      case 'chat:pm': {
-        if (!meta.roomCode || !meta.clientId) return;
-        const room = this.rooms.get(meta.roomCode);
-        if (!room) return;
-        const sender = room.peers.find((p) => p.clientId === meta.clientId);
-        if (!sender) return;
-
-        const targetId = typeof msg['targetId'] === 'string' ? msg['targetId'] : '';
-        const recipient = room.peers.find((p) => p.clientId === targetId);
-        if (!recipient || recipient.clientId === sender.clientId) return;
-
-        const now = Date.now();
-        if (sender.lastChatAt && now - sender.lastChatAt < 250) return;
-        const text = sanitizeChatText(msg['text']);
-        if (!text) return;
-
-        sender.lastChatAt = now;
-        const pm: ChatMessage = {
-          id: `pm_${now}_${crypto.randomBytes(3).toString('hex')}`,
-          senderId: sender.clientId,
-          senderName: sender.name,
-          token: sender.token,
-          text,
-          timestamp: now,
-          isPrivate: true,
-          recipientId: recipient.clientId,
-          recipientName: recipient.name,
-        };
-        this.send(sender.ws, { type: 'chat:pm', message: pm });
-        this.send(recipient.ws, { type: 'chat:pm', message: pm });
-        return;
-      }
-
-      case 'player:emote': {
-        if (!meta.roomCode || !meta.clientId) return;
-        const room = this.rooms.get(meta.roomCode);
-        if (!room) return;
-        const peer = room.peers.find((p) => p.clientId === meta.clientId);
-        if (!peer) return;
-        const emote = msg['emote'];
-        if (typeof emote !== 'string' || !VALID_EMOTES.has(emote as EmoteId)) return;
-
-        this.broadcastRoom(room, {
-          type: 'player:emote',
-          fromClientId: peer.clientId,
-          seatPlayerId: peer.seatPlayerId,
-          emote,
-        });
         return;
       }
 

@@ -9,16 +9,8 @@ import {
   ResolvedTimeOfDay,
   ResolvedWeather,
 } from '../types/game';
-import {
-  BOARD_HALF_SPAN,
-  BOARD_TOP_Y,
-  CORNER_CENTER,
-  COURTYARD_HALF_SPAN,
-  DICE_ANCHOR_Z,
-  getSquare3DTransform,
-} from './boardLayout';
+import { BOARD_TOP_Y, getSquare3DTransform } from './boardLayout';
 import { createTunisianEnvironment3D } from './tunisianEnvironment3d';
-import { createCenterPlaza3D } from './centerPlaza3d';
 
 export interface Board3DController {
   root: THREE.Group;
@@ -170,34 +162,34 @@ function makeCenterMosaicTexture(maxAnisotropy: number): THREE.CanvasTexture {
     ctx.restore();
   });
 
-  // Tunisian Compass Rose & Radial Zellige Star positioned on the Front Dice Arena!
-  const arenaCy = Math.round(((DICE_ANCHOR_Z / (COURTYARD_HALF_SPAN * 2)) + 0.5) * 768);
+  // Tunisian Compass Rose & Radial Zellige Star
   ctx.save();
-  ctx.translate(384, arenaCy);
+  ctx.translate(384, 384);
   for (let i = 0; i < 12; i++) {
     ctx.rotate(Math.PI / 6);
     ctx.beginPath();
-    ctx.moveTo(0, -110);
-    ctx.lineTo(10, -82);
-    ctx.lineTo(-10, -82);
+    ctx.moveTo(0, -185);
+    ctx.lineTo(14, -145);
+    ctx.lineTo(-14, -145);
     ctx.closePath();
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(22, 78, 159, 0.2)' : 'rgba(200, 16, 46, 0.18)';
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(22, 78, 159, 0.16)' : 'rgba(200, 16, 46, 0.14)';
     ctx.fill();
   }
-  ctx.beginPath();
-  ctx.arc(0, 0, 122, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(197, 139, 42, 0.42)';
-  ctx.lineWidth = 6;
-  ctx.stroke();
   ctx.restore();
 
+  ctx.beginPath();
+  ctx.arc(384, 384, 200, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(22, 78, 159, 0.28)';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+
   ctx.fillStyle = '#164E9F';
-  ctx.font = '800 44px "Cinzel", serif';
+  ctx.font = '800 50px "Cinzel", serif';
   ctx.textAlign = 'center';
-  ctx.fillText('MONOPOLY', 384, 672);
+  ctx.fillText('MONOPOLY', 384, 245);
   ctx.fillStyle = '#C8102E';
-  ctx.font = '800 38px "Cinzel", serif';
-  ctx.fillText('TUNISIA', 384, 718);
+  ctx.font = '800 44px "Cinzel", serif';
+  ctx.fillText('TUNISIA', 384, 298);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -381,166 +373,81 @@ function buildAirplaneProp(): THREE.Group {
   return g;
 }
 
-function buildSidiBouSaidVillage(nightLampMat: THREE.MeshStandardMaterial): THREE.Group {
+function buildSidiBouSaidVillage(): THREE.Group {
   const g = new THREE.Group();
-  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 });
-  const blueMat = new THREE.MeshStandardMaterial({ color: 0x164e9f, roughness: 0.42 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.25, metalness: 0.85 });
-  const terracottaMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.78 });
-  const blossomMat = new THREE.MeshStandardMaterial({ color: 0xd946ef, roughness: 0.55 });
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 });
+  const blueMat = new THREE.MeshStandardMaterial({ color: 0x164e9f, roughness: 0.45 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.3, metalness: 0.8 });
 
-  const h1 = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.65, 1.95), whiteMat);
-  h1.position.set(0, 0.825, 0);
+  const h1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.5, 1.8), whiteMat);
+  h1.position.set(0, 0.75, 0);
   h1.castShadow = true;
-  h1.receiveShadow = true;
-
-  // Whitewashed Koubba Dome & Blue Medina Horseshoe Entrance
   const dome1 = new THREE.Mesh(
-    new THREE.SphereGeometry(0.76, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    new THREE.SphereGeometry(0.7, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
     whiteMat
   );
-  dome1.position.set(0, 1.65, 0);
-  const door1 = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.0, 0.1), blueMat);
-  door1.position.set(0, 0.5, 0.99);
-  const archTop = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 8, 14, Math.PI), blueMat);
-  archTop.position.set(0, 1.0, 0.99);
+  dome1.position.set(0, 1.5, 0);
+  const door1 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, 0.1), blueMat);
+  door1.position.set(0, 0.45, 0.92);
+  const shutter = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.5, 0.1), blueMat);
+  shutter.position.set(-0.65, 0.9, 0.92);
 
-  // Mashrabiya Blue Lattice Window & Hanging Brass Fanous Lantern
-  const shutter = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.56, 0.1), blueMat);
-  shutter.position.set(-0.74, 1.0, 0.99);
-  const lanternBracket = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.36), goldMat);
-  lanternBracket.position.set(0.66, 1.32, 1.12);
-  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.06, 0.22, 6), nightLampMat);
-  lantern.position.set(0.66, 1.15, 1.26);
-
-  // Minaret / Belvedere Tower with Gold Crest
-  const tower = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.95, 1.0), whiteMat);
-  tower.position.set(1.52, 1.475, -0.2);
+  const tower = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.6, 0.9), whiteMat);
+  tower.position.set(1.35, 1.3, -0.2);
   tower.castShadow = true;
-  const blueTrim = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.28, 1.06), blueMat);
-  blueTrim.position.set(1.52, 2.72, -0.2);
-  const spire = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 10), goldMat);
-  spire.position.set(1.52, 3.12, -0.2);
+  const blueTrim = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.25, 0.96), blueMat);
+  blueTrim.position.set(1.35, 2.45, -0.2);
+  const spire = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), goldMat);
+  spire.position.set(1.35, 2.8, -0.2);
 
-  // Terracotta Bougainvillea Planter beside Door
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.14, 0.26, 8), terracottaMat);
-  pot.position.set(-0.62, 0.13, 1.18);
-  const vine = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), blossomMat);
-  vine.position.set(-0.62, 0.36, 1.18);
-
-  g.add(h1, dome1, door1, archTop, shutter, lanternBracket, lantern, tower, blueTrim, spire, pot, vine);
+  g.add(h1, dome1, door1, shutter, tower, blueTrim, spire);
   return g;
 }
 
-function buildElJemAmphitheatre(nightLampMat: THREE.MeshStandardMaterial): THREE.Group {
+function buildElJemAmphitheatre(): THREE.Group {
   const g = new THREE.Group();
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd6b88d, roughness: 0.85 });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd6b88d, roughness: 0.88 });
   const darkArchMat = new THREE.MeshStandardMaterial({ color: 0x57432a, roughness: 0.9 });
 
-  const outerRing = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.52, 1.38, 22, 1, true), stoneMat);
-  outerRing.position.y = 0.69;
+  const outerRing = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.25, 1.2, 20, 1, true), stoneMat);
+  outerRing.position.y = 0.6;
   outerRing.castShadow = true;
-  outerRing.receiveShadow = true;
-  const innerFloor = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.18, 22), stoneMat);
-  innerFloor.position.y = 0.09;
-  const upperTier = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.22, 8, 22), stoneMat);
+  const innerFloor = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.15, 20), stoneMat);
+  innerFloor.position.y = 0.08;
+  const upperTier = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.2, 8, 20), stoneMat);
   upperTier.rotation.x = Math.PI / 2;
-  upperTier.position.y = 1.38;
+  upperTier.position.y = 1.2;
 
   g.add(outerRing, innerFloor, upperTier);
 
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    const arch = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.66, 0.14), darkArchMat);
-    arch.position.set(Math.cos(a) * 2.42, 0.6, Math.sin(a) * 2.42);
+    const arch = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.6, 0.12), darkArchMat);
+    arch.position.set(Math.cos(a) * 2.16, 0.55, Math.sin(a) * 2.16);
     arch.rotation.y = -a + Math.PI / 2;
     g.add(arch);
-
-    if (i % 2 === 0) {
-      const torch = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), nightLampMat);
-      torch.position.set(Math.cos(a) * 2.38, 1.08, Math.sin(a) * 2.38);
-      g.add(torch);
-    }
   }
   return g;
 }
 
-function buildKairouanGate(nightLampMat: THREE.MeshStandardMaterial): THREE.Group {
+function buildKairouanGate(): THREE.Group {
   const g = new THREE.Group();
-  const sandMat = new THREE.MeshStandardMaterial({ color: 0xe2c799, roughness: 0.82 });
-  const domeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
-  const archMat = new THREE.MeshStandardMaterial({ color: 0x164e9f, roughness: 0.45 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.25, metalness: 0.85 });
+  const sandMat = new THREE.MeshStandardMaterial({ color: 0xe2c799, roughness: 0.85 });
+  const domeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
+  const archMat = new THREE.MeshStandardMaterial({ color: 0x164e9f, roughness: 0.5 });
 
-  const base = new THREE.Mesh(new THREE.BoxGeometry(2.95, 1.75, 1.25), sandMat);
-  base.position.y = 0.875;
+  const base = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.6, 1.1), sandMat);
+  base.position.y = 0.8;
   base.castShadow = true;
-  base.receiveShadow = true;
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), domeMat);
-  dome.position.y = 1.75;
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.35, 8), goldMat);
-  spire.position.y = 2.55;
-  const tower = new THREE.Mesh(new THREE.BoxGeometry(0.84, 3.05, 0.84), sandMat);
-  tower.position.set(-1.55, 1.525, 0);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), domeMat);
+  dome.position.y = 1.6;
+  const tower = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.7, 0.75), sandMat);
+  tower.position.set(-1.35, 1.35, 0);
   tower.castShadow = true;
-  const minaretCap = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), domeMat);
-  minaretCap.position.set(-1.55, 3.12, 0);
-  const gateVoid = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.1, 1.3), archMat);
-  gateVoid.position.y = 0.55;
+  const gateVoid = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.0, 1.16), archMat);
+  gateVoid.position.y = 0.5;
 
-  // Crenellated Ribat battlements & hanging doorway lanterns
-  for (let m = -1.2; m <= 1.2; m += 0.6) {
-    const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.24), sandMat);
-    merlon.position.set(m, 1.85, 0.5);
-    g.add(merlon);
-  }
-  [-0.68, 0.68].forEach((lx) => {
-    const lOrb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 6), nightLampMat);
-    lOrb.position.set(lx, 1.15, 0.68);
-    g.add(lOrb);
-  });
-
-  g.add(base, dome, spire, tower, minaretCap, gateVoid);
-  return g;
-}
-
-// 3D Tozeur Mud-Brick Geometric Pavilion (قصور توزر والطوب الأجوري)
-function buildTozeurBrickPavilion(nightLampMat: THREE.MeshStandardMaterial): THREE.Group {
-  const g = new THREE.Group();
-  const brickMat = new THREE.MeshStandardMaterial({ color: 0xc2864f, roughness: 0.88 });
-  const trimBrickMat = new THREE.MeshStandardMaterial({ color: 0x854d27, roughness: 0.85 });
-  const domeMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.6 });
-  const archMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
-
-  const podium = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.22, 1.8), trimBrickMat);
-  podium.position.y = 0.11;
-  const hall = new THREE.Mesh(new THREE.BoxGeometry(2.55, 1.48, 1.38), brickMat);
-  hall.position.y = 0.96;
-  hall.castShadow = true;
-  hall.receiveShadow = true;
-
-  // Sculpted Tozeur geometric brick relief friezes
-  for (let i = -0.9; i <= 0.9; i += 0.45) {
-    const frieze = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.08), trimBrickMat);
-    frieze.rotation.z = Math.PI / 4;
-    frieze.position.set(i, 1.42, 0.72);
-    g.add(frieze);
-  }
-
-  const arch = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.92, 1.42), archMat);
-  arch.position.y = 0.66;
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), domeMat);
-  dome.position.y = 1.7;
-
-  [-0.98, 0.98].forEach((lx) => {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.65, 6), trimBrickMat);
-    post.position.set(lx, 0.52, 0.82);
-    const orb = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.06, 0.2, 6), nightLampMat);
-    orb.position.set(lx, 0.92, 0.82);
-    g.add(post, orb);
-  });
-
-  g.add(podium, hall, arch, dome);
+  g.add(base, dome, tower, gateVoid);
   return g;
 }
 
@@ -593,14 +500,9 @@ export function createBoard3D(maxAnisotropy: number, initialLang: Language): Boa
   root.add(tunisianEnv.group);
   disposables.push(tunisianEnv);
 
-  // 2. Bigger Monopoly Board Base Plinth + Stepped Gold/Zellige Outer Frame
-  const plinthSpan = BOARD_HALF_SPAN * 2 + 0.86; // ~18.4
-  const plinthMat = new THREE.MeshStandardMaterial({
-    color: 0x164e9f,
-    roughness: 0.36,
-    metalness: 0.18,
-  });
-  const plinthGeo = new THREE.BoxGeometry(plinthSpan, 0.48, plinthSpan);
+  // 2. Monopoly Board Base Plinth
+  const plinthMat = new THREE.MeshStandardMaterial({ color: 0x164e9f, roughness: 0.45, metalness: 0.15 });
+  const plinthGeo = new THREE.BoxGeometry(15.1, 0.42, 15.1);
   const plinth = new THREE.Mesh(plinthGeo, plinthMat);
   plinth.position.y = 0;
   plinth.receiveShadow = true;
@@ -608,27 +510,10 @@ export function createBoard3D(maxAnisotropy: number, initialLang: Language): Boa
   root.add(plinth);
   disposables.push(plinthGeo, plinthMat);
 
-  const rimGoldMat = new THREE.MeshStandardMaterial({
-    color: 0xd97706,
-    roughness: 0.24,
-    metalness: 0.86,
-  });
-  const rimTrimGeo = new THREE.BoxGeometry(plinthSpan + 0.34, 0.14, plinthSpan + 0.34);
-  const rimTrim = new THREE.Mesh(rimTrimGeo, rimGoldMat);
-  rimTrim.position.y = -0.14;
-  rimTrim.receiveShadow = true;
-  root.add(rimTrim);
-  disposables.push(rimTrimGeo, rimGoldMat);
-
-  // Enlarged Polished Center Courtyard Floor (catches Manqala fire & moonlit shadows/reflections)
+  // Center Courtyard Floor
   const centerTex = makeCenterMosaicTexture(maxAnisotropy);
-  const centerMat = new THREE.MeshStandardMaterial({
-    map: centerTex,
-    roughness: 0.34,
-    metalness: 0.08,
-    envMapIntensity: 1.25,
-  });
-  const centerGeo = new THREE.PlaneGeometry(COURTYARD_HALF_SPAN * 2, COURTYARD_HALF_SPAN * 2);
+  const centerMat = new THREE.MeshStandardMaterial({ map: centerTex, roughness: 0.72 });
+  const centerGeo = new THREE.PlaneGeometry(10.8, 10.8);
   const centerFloor = new THREE.Mesh(centerGeo, centerMat);
   centerFloor.rotation.x = -Math.PI / 2;
   centerFloor.position.y = BOARD_TOP_Y - 0.005;
@@ -636,10 +521,17 @@ export function createBoard3D(maxAnisotropy: number, initialLang: Language): Boa
   root.add(centerFloor);
   disposables.push(centerTex, centerMat, centerGeo);
 
-  // Grand Tunisian Center Plaza: Traditional Manqala + Flames + Lanterns + Carpets + Fountain + Flag + 3 Heroes
-  const centerPlaza = createCenterPlaza3D(maxAnisotropy);
-  root.add(centerPlaza.group);
-  disposables.push(centerPlaza);
+  // Center Golden Lottery Fountain
+  const fountainMat = new THREE.MeshStandardMaterial({ color: 0xd99b26, roughness: 0.28, metalness: 0.8 });
+  const waterMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.15, metalness: 0.1 });
+  const fBase = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.05, 0.28, 16), fountainMat);
+  fBase.position.set(0, BOARD_TOP_Y + 0.14, -1.65);
+  fBase.castShadow = true;
+  const fWater = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.12, 16), waterMat);
+  fWater.position.set(0, BOARD_TOP_Y + 0.25, -1.65);
+  const fSpire = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.75, 10), fountainMat);
+  fSpire.position.set(0, BOARD_TOP_Y + 0.62, -1.65);
+  root.add(fBase, fWater, fSpire);
 
   // 3. 40 Interactive Board Squares
   const clickableTiles: THREE.Mesh[] = [];
@@ -648,7 +540,7 @@ export function createBoard3D(maxAnisotropy: number, initialLang: Language): Boa
   const ownerRingMeshes: Map<number, THREE.Mesh> = new Map();
   const buildingGroups: Map<number, THREE.Group> = new Map();
 
-  const highlightGeo = new THREE.RingGeometry(0.66, 0.78, 24);
+  const highlightGeo = new THREE.RingGeometry(0.55, 0.66, 24);
   const highlightMat = new THREE.MeshBasicMaterial({
     color: 0xf59e0b,
     side: THREE.DoubleSide,
@@ -665,8 +557,8 @@ export function createBoard3D(maxAnisotropy: number, initialLang: Language): Boa
 
     const mat = new THREE.MeshStandardMaterial({
       map: tex,
-      roughness: 0.54,
-      metalness: 0.04,
+      roughness: 0.65,
+      metalness: 0.02,
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
@@ -675,7 +567,7 @@ export function createBoard3D(maxAnisotropy: number, initialLang: Language): Boa
 
     const planeW = tr.side === 'left' || tr.side === 'right' ? tr.depth : tr.width;
     const planeH = tr.side === 'left' || tr.side === 'right' ? tr.width : tr.depth;
-    const geo = new THREE.PlaneGeometry(planeW - 0.05, planeH - 0.05);
+    const geo = new THREE.PlaneGeometry(planeW - 0.04, planeH - 0.04);
     const tile = new THREE.Mesh(geo, mat);
     tile.rotation.order = 'YXZ';
     tile.rotation.x = -Math.PI / 2;
@@ -689,13 +581,13 @@ export function createBoard3D(maxAnisotropy: number, initialLang: Language): Boa
     disposables.push(geo);
 
     if (sq.price) {
-      const ringGeo = new THREE.BoxGeometry(planeW - 0.18, 0.05, 0.15);
+      const ringGeo = new THREE.BoxGeometry(planeW - 0.16, 0.045, 0.13);
       const ringMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
       const ownerBar = new THREE.Mesh(ringGeo, ringMat);
       ownerBar.position.set(
-        tr.x + (tr.side === 'left' ? -0.78 : tr.side === 'right' ? 0.78 : 0),
-        BOARD_TOP_Y + 0.024,
-        tr.z + (tr.side === 'bottom' ? 0.78 : tr.side === 'top' ? -0.78 : 0)
+        tr.x + (tr.side === 'left' ? -0.62 : tr.side === 'right' ? 0.62 : 0),
+        BOARD_TOP_Y + 0.022,
+        tr.z + (tr.side === 'bottom' ? 0.62 : tr.side === 'top' ? -0.62 : 0)
       );
       if (tr.side === 'left' || tr.side === 'right') ownerBar.rotation.y = Math.PI / 2;
       ownerBar.visible = false;
@@ -712,104 +604,58 @@ export function createBoard3D(maxAnisotropy: number, initialLang: Language): Boa
 
   // 4. 3D Bardo Prison Cell on Square 10 & Intilaq GO Archway on Square 0
   const prison = buildPrisonCell();
-  prison.group.position.set(-CORNER_CENTER, BOARD_TOP_Y, CORNER_CENTER);
+  prison.group.position.set(-6.3, BOARD_TOP_Y, 6.3);
   prison.group.rotation.y = Math.PI / 4;
-  prison.group.scale.setScalar(1.18);
   root.add(prison.group);
 
   const goArch = buildGoArchway();
-  goArch.position.set(CORNER_CENTER, BOARD_TOP_Y, CORNER_CENTER);
+  goArch.position.set(6.3, BOARD_TOP_Y, 6.3);
   goArch.rotation.y = -Math.PI / 4;
-  goArch.scale.setScalar(1.22);
   root.add(goArch);
-
-  const nightLampMat = new THREE.MeshStandardMaterial({
-    color: 0xfef08a,
-    emissive: 0xff8c1a,
-    emissiveIntensity: 0.85,
-    roughness: 0.25,
-  });
 
   // 5. 3D Central Bank of Tunisia near GO (Square 0)
   const bank = buildCentralBank();
-  bank.position.set(11.1, -0.14, 10.6);
+  bank.position.set(8.9, -0.14, 8.6);
   bank.rotation.y = -Math.PI / 4;
   root.add(bank);
 
-  // 6. 3D Living Transport Props (Animated TGM Train, Moving Yellow Taxi, Airplane & Medina Pedestrians)
+  // 6. 3D Transport Props (Train, Taxi, Airplane)
   const trainProp = buildTrainProp();
-  trainProp.position.set(0, -0.14, 10.7);
+  trainProp.position.set(0, -0.14, 8.55);
   root.add(trainProp);
 
-  // TGM rail sleepers along south corridor
-  const railMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55, metalness: 0.45 });
-  const railGeo = new THREE.BoxGeometry(15.5, 0.04, 0.07);
-  const railFront = new THREE.Mesh(railGeo, railMat);
-  railFront.position.set(0, -0.12, 10.92);
-  const railBack = new THREE.Mesh(railGeo, railMat);
-  railBack.position.set(0, -0.12, 10.48);
-  root.add(railFront, railBack);
-  disposables.push(railMat, railGeo);
-
   const taxiProp = buildTunisianTaxi();
-  taxiProp.position.set(-9.75, -0.14, 0);
+  taxiProp.position.set(-8.55, -0.14, 0);
+  taxiProp.rotation.y = Math.PI / 2;
   root.add(taxiProp);
 
-  // Strolling Medina & Coastal Pedestrians around the outer walkways
-  const pedGeoBody = new THREE.CylinderGeometry(0.11, 0.14, 0.34, 8);
-  const pedGeoHead = new THREE.SphereGeometry(0.095, 8, 8);
-  const pedHeadMat = new THREE.MeshStandardMaterial({ color: 0xe5b185, roughness: 0.65 });
-  const pedConfigs = [
-    { color: 0x164e9f, baseX: 10.5, baseZ: 2.0, axis: 'z' as const, phase: 0 },
-    { color: 0xc8102e, baseX: 10.8, baseZ: 5.2, axis: 'z' as const, phase: 2.1 },
-    { color: 0x0f766e, baseX: -2.5, baseZ: -10.5, axis: 'x' as const, phase: 4.0 },
-  ];
-  const pedestrians = pedConfigs.map((cfg) => {
-    const grp = new THREE.Group();
-    const robe = new THREE.Mesh(pedGeoBody, new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.72 }));
-    robe.position.y = 0.17;
-    robe.castShadow = true;
-    const pHead = new THREE.Mesh(pedGeoHead, pedHeadMat);
-    pHead.position.y = 0.42;
-    grp.add(robe, pHead);
-    grp.position.set(cfg.baseX, -0.14, cfg.baseZ);
-    root.add(grp);
-    return { grp, ...cfg };
-  });
-  disposables.push(pedGeoBody, pedGeoHead, pedHeadMat);
-
   const airplaneProp = buildAirplaneProp();
-  airplaneProp.position.set(0, 1.55, -10.85);
+  airplaneProp.position.set(0, 1.35, -8.85);
   airplaneProp.rotation.z = 0.08;
   root.add(airplaneProp);
 
-  // 7. Iconic Tunisian Landmarks Surrounding the Bigger Board
-  const sidiBou = buildSidiBouSaidVillage(nightLampMat);
-  sidiBou.position.set(11.6, -0.14, 4.3);
+  // 7. Iconic Tunisian Landmarks Surrounding the Board (grounded on Tunisian Carpet Terrace)
+  const sidiBou = buildSidiBouSaidVillage();
+  sidiBou.position.set(9.4, -0.14, 3.6);
   sidiBou.rotation.y = -Math.PI * 0.65;
   root.add(sidiBou);
 
-  const elJem = buildElJemAmphitheatre(nightLampMat);
-  elJem.position.set(-12.3, -0.14, 5.4);
+  const elJem = buildElJemAmphitheatre();
+  elJem.position.set(-10.1, -0.14, 4.6);
   root.add(elJem);
 
-  const kairouan = buildKairouanGate(nightLampMat);
-  kairouan.position.set(-5.3, -0.14, -12.0);
+  const kairouan = buildKairouanGate();
+  kairouan.position.set(-4.2, -0.14, -9.85);
   root.add(kairouan);
-
-  const darTozeur = buildTozeurBrickPavilion(nightLampMat);
-  darTozeur.position.set(6.4, -0.14, -12.0);
-  darTozeur.rotation.y = -0.15;
-  root.add(darTozeur);
 
   // Traditional Tunisian Felucca Sailboats floating on the turquoise Oasis Lagoons
   const boatSpot1 = tunisianEnv.oasisBoatSpots[0];
   const boatSpot2 = tunisianEnv.oasisBoatSpots[1];
   const sailboat1 = buildSailboat();
-  sailboat1.scale.setScalar(0.8);
+  sailboat1.scale.setScalar(0.75);
   sailboat1.position.set(boatSpot1.x, boatSpot1.y, boatSpot1.z);
   const sailboat2 = buildSailboat();
-  sailboat2.scale.setScalar(0.75);
+  sailboat2.scale.setScalar(0.7);
   sailboat2.position.set(boatSpot2.x, boatSpot2.y, boatSpot2.z);
   sailboat2.rotation.y = 0.85;
   root.add(sailboat1, sailboat2);
@@ -819,41 +665,29 @@ export function createBoard3D(maxAnisotropy: number, initialLang: Language): Boa
   const gull2 = buildSeagull();
   root.add(gull1.group, gull2.group);
 
-  // Traditional Standing Brass Tunisian Lanterns framing the Board Perimeter
-  const lanternFrameMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.3, metalness: 0.85 });
-  const lanternPostGeo = new THREE.CylinderGeometry(0.055, 0.075, 1.35, 8);
-  const lanternCageGeo = new THREE.CylinderGeometry(0.18, 0.14, 0.36, 6);
-  const lanternCapGeo = new THREE.ConeGeometry(0.22, 0.24, 6);
-  const boardPerimeterLanterns: [number, number][] = [
-    [9.45, 9.45],
-    [-9.45, 9.45],
-    [-9.45, -9.45],
-    [9.45, -9.45],
-    [0, -9.55],
-    [9.55, 0],
-    [-9.55, 0],
-    [4.4, 9.55],
-  ];
-  boardPerimeterLanterns.forEach(([lx, lz]) => {
-    const post = new THREE.Mesh(lanternPostGeo, lanternFrameMat);
-    post.position.set(lx, 0.54, lz);
-    post.castShadow = true;
-    const cage = new THREE.Mesh(lanternCageGeo, nightLampMat);
-    cage.position.set(lx, 1.36, lz);
-    const cap = new THREE.Mesh(lanternCapGeo, lanternFrameMat);
-    cap.position.set(lx, 1.66, lz);
-    root.add(post, cage, cap);
+  const nightLampMat = new THREE.MeshStandardMaterial({
+    color: 0xfef08a,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 0.45,
+    roughness: 0.3,
   });
-  disposables.push(lanternFrameMat, lanternPostGeo, lanternCageGeo, lanternCapGeo);
+  const lanternPositions: [number, number, number][] = [
+    [9.0, 0.96, 4.0],
+    [9.4, 0.96, 2.9],
+    [-4.2, 0.96, -9.1],
+    [8.0, 1.15, 8.0],
+  ];
+  lanternPositions.forEach(([lx, ly, lz]) => {
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), nightLampMat);
+    orb.position.set(lx, ly, lz);
+    root.add(orb);
+  });
 
-  // 8. Authentic Miniature Tunisian Houses, Riad Hotels & Business Accents
+  // 8. Authentic Miniature Tunisian Houses & Riad Hotels
   const houseWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72 });
   const houseBlueDoorMat = new THREE.MeshStandardMaterial({ color: 0x164e9f, roughness: 0.45 });
   const hotelBodyMat = new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.45 });
   const hotelGoldDomeMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.25, metalness: 0.8 });
-  const resortPoolMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.15, metalness: 0.35 });
-  const cafeParasolMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.55 });
-  const artisanTerraMat = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.65 });
 
   const houseGeo = new THREE.BoxGeometry(0.19, 0.19, 0.19);
   const houseDomeGeo = new THREE.SphereGeometry(0.095, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.6);
@@ -861,16 +695,6 @@ export function createBoard3D(maxAnisotropy: number, initialLang: Language): Boa
   const hotelGeo = new THREE.BoxGeometry(0.4, 0.36, 0.26);
   const hotelDomeGeo = new THREE.SphereGeometry(0.15, 10, 8);
   const hotelArchGeo = new THREE.BoxGeometry(0.12, 0.18, 0.04);
-  const parasolGeo = new THREE.ConeGeometry(0.16, 0.1, 8);
-  const poolGeo = new THREE.BoxGeometry(0.32, 0.04, 0.2);
-
-  disposables.push(
-    resortPoolMat,
-    cafeParasolMat,
-    artisanTerraMat,
-    parasolGeo,
-    poolGeo
-  );
 
   const updateLanguage = (lang: Language) => {
     BOARD_SQUARES.forEach((sq, idx) => {
@@ -909,69 +733,37 @@ export function createBoard3D(maxAnisotropy: number, initialLang: Language): Boa
       }
 
       if (bGroup) {
+        const prevCount = bGroup.userData.count ?? 0;
         const count = prop?.buildings ?? 0;
-        const biz = prop?.businessType ?? 'standard';
-        const stateKey = `${count}_${biz}`;
-        if (bGroup.userData.stateKey === stateKey) continue;
-        bGroup.userData.stateKey = stateKey;
+        if (prevCount === count) continue;
+        bGroup.userData.count = count;
         while (bGroup.children.length > 0) {
           bGroup.remove(bGroup.children[0]);
         }
-        if (count > 0 || biz !== 'standard') {
+        if (count > 0) {
           bGroup.scale.setScalar(0.25);
         }
         if (count > 0 && count < 5) {
           for (let i = 0; i < count; i++) {
-            const xOff = -0.42 + i * 0.28;
+            const xOff = -0.34 + i * 0.225;
             const house = new THREE.Mesh(houseGeo, houseWhiteMat);
-            house.scale.setScalar(1.18);
-            house.position.set(xOff, 0.12, -0.74);
+            house.position.set(xOff, 0.1, -0.58);
             house.castShadow = true;
             const dome = new THREE.Mesh(houseDomeGeo, houseBlueDoorMat);
-            dome.scale.setScalar(1.18);
-            dome.position.set(xOff, 0.23, -0.74);
+            dome.position.set(xOff, 0.195, -0.58);
             const door = new THREE.Mesh(houseDoorGeo, houseBlueDoorMat);
-            door.scale.setScalar(1.18);
-            door.position.set(xOff, 0.07, -0.62);
+            door.position.set(xOff, 0.06, -0.48);
             bGroup.add(house, dome, door);
           }
         } else if (count === 5) {
           const hotel = new THREE.Mesh(hotelGeo, hotelBodyMat);
-          hotel.scale.setScalar(1.2);
-          hotel.position.set(0, 0.22, -0.74);
+          hotel.position.set(0, 0.19, -0.58);
           hotel.castShadow = true;
           const dome = new THREE.Mesh(hotelDomeGeo, hotelGoldDomeMat);
-          dome.scale.setScalar(1.2);
-          dome.position.set(0, 0.45, -0.74);
+          dome.position.set(0, 0.39, -0.58);
           const arch = new THREE.Mesh(hotelArchGeo, hotelGoldDomeMat);
-          arch.scale.setScalar(1.2);
-          arch.position.set(0, 0.12, -0.58);
+          arch.position.set(0, 0.1, -0.44);
           bGroup.add(hotel, dome, arch);
-        }
-
-        // Tunisian Business Specialization Visual Accent
-        if (biz === 'cafe') {
-          const parasol = new THREE.Mesh(parasolGeo, cafeParasolMat);
-          parasol.position.set(0.46, 0.22, -0.52);
-          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.22, 6), hotelGoldDomeMat);
-          pole.position.set(0.46, 0.11, -0.52);
-          bGroup.add(parasol, pole);
-        } else if (biz === 'restaurant') {
-          const awning = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.18), hotelBodyMat);
-          awning.position.set(0.44, 0.24, -0.52);
-          const sign = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.04), hotelGoldDomeMat);
-          sign.position.set(0.44, 0.34, -0.52);
-          bGroup.add(awning, sign);
-        } else if (biz === 'artisan') {
-          const arch = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.24, 10), artisanTerraMat);
-          arch.position.set(0.46, 0.12, -0.52);
-          const pot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), hotelGoldDomeMat);
-          pot.position.set(0.46, 0.28, -0.52);
-          bGroup.add(arch, pot);
-        } else if (biz === 'resort') {
-          const pool = new THREE.Mesh(poolGeo, resortPoolMat);
-          pool.position.set(0.42, 0.025, -0.5);
-          bGroup.add(pool);
         }
       }
     }
@@ -980,7 +772,7 @@ export function createBoard3D(maxAnisotropy: number, initialLang: Language): Boa
   const updateEnvironment = (
     elapsed: number,
     weather: ResolvedWeather = 'clear',
-    timeOfDay: ResolvedTimeOfDay = 'night',
+    timeOfDay: ResolvedTimeOfDay = 'sunset',
     dt = 0.016,
     quality: GraphicsQuality = 'high'
   ) => {
@@ -990,45 +782,13 @@ export function createBoard3D(maxAnisotropy: number, initialLang: Language): Boa
     sailboat1.rotation.z = Math.sin(elapsed * 1.1 * windMul) * 0.045 * windMul;
     sailboat2.position.y = boatSpot2.y + Math.cos(elapsed * 1.3 * windMul) * 0.045;
     sailboat2.rotation.z = Math.cos(elapsed * 1.0 * windMul) * 0.045 * windMul;
-    airplaneProp.position.y = 1.55 + Math.sin(elapsed * 2.0) * 0.14;
+    airplaneProp.position.y = 1.35 + Math.sin(elapsed * 2.0) * 0.14;
     airplaneProp.rotation.x = Math.sin(elapsed * 1.2) * 0.04;
 
-    // Living Tunisian Taxi patrolling perimeter road loop around the board
-    const loopR = 9.75;
-    const tCycle = (elapsed * 0.14) % 4;
-    if (tCycle < 1) {
-      taxiProp.position.set(-loopR + tCycle * loopR * 2, -0.14, loopR);
-      taxiProp.rotation.y = Math.PI / 2;
-    } else if (tCycle < 2) {
-      taxiProp.position.set(loopR, -0.14, loopR - (tCycle - 1) * loopR * 2);
-      taxiProp.rotation.y = Math.PI;
-    } else if (tCycle < 3) {
-      taxiProp.position.set(loopR - (tCycle - 2) * loopR * 2, -0.14, -loopR);
-      taxiProp.rotation.y = -Math.PI / 2;
-    } else {
-      taxiProp.position.set(-loopR, -0.14, -loopR + (tCycle - 3) * loopR * 2);
-      taxiProp.rotation.y = 0;
-    }
-
-    // Living TGM Coastal Train gliding along south rail
-    trainProp.position.x = Math.sin(elapsed * 0.35) * 6.4;
-
-    // Living Medina & Sidi Bou Said pedestrians strolling
-    pedestrians.forEach((ped) => {
-      const sway = Math.sin(elapsed * 0.75 + ped.phase);
-      const bob = Math.abs(Math.sin(elapsed * 5.2 + ped.phase)) * 0.04;
-      if (ped.axis === 'z') {
-        ped.grp.position.set(ped.baseX, -0.14 + bob, ped.baseZ + sway * 1.8);
-        ped.grp.rotation.y = Math.cos(elapsed * 0.75 + ped.phase) >= 0 ? 0 : Math.PI;
-      } else {
-        ped.grp.position.set(ped.baseX + sway * 2.1, -0.14 + bob, ped.baseZ);
-        ped.grp.rotation.y = Math.cos(elapsed * 0.75 + ped.phase) >= 0 ? Math.PI / 2 : -Math.PI / 2;
-      }
-    });
-
-    // Gentle active ring pulse, prison beacon, and building pop-in
+    // Gentle active ring pulse, fountain shimmer, prison beacon, and building pop-in
     const pulseScale = 1 + Math.sin(elapsed * 4) * 0.05;
     activeTileRing.scale.set(pulseScale, pulseScale, 1);
+    fWater.position.y = BOARD_TOP_Y + 0.25 + Math.sin(elapsed * 3.1) * 0.015;
     prison.sirenMat.emissiveIntensity = 0.45 + Math.abs(Math.sin(elapsed * 4.5)) * 1.1;
     buildingGroups.forEach((bg) => {
       if (bg.scale.x < 1) {
@@ -1039,24 +799,21 @@ export function createBoard3D(maxAnisotropy: number, initialLang: Language): Boa
 
     // Update sculpted Sahara desert, palms, Bedouin tents, walking camels, oases & sand wisps
     tunisianEnv.update(elapsed, dt, weather, timeOfDay, quality);
-    centerPlaza.update(elapsed, dt, weather, timeOfDay, quality);
 
     // Circling oasis birds
     [gull1, gull2].forEach((g, idx) => {
       const a = elapsed * (0.42 + idx * 0.11) + idx * Math.PI;
-      const rad = 16.5 + idx * 3.0;
-      g.group.position.set(Math.cos(a) * rad, 4.6 + Math.sin(elapsed * 1.5 + idx) * 0.35, Math.sin(a) * rad);
+      const rad = 13.4 + idx * 2.8;
+      g.group.position.set(Math.cos(a) * rad, 4.2 + Math.sin(elapsed * 1.5 + idx) * 0.35, Math.sin(a) * rad);
       g.group.rotation.y = -a;
       const flap = Math.sin(elapsed * 7.5 + idx * 1.3) * 0.45;
       g.leftWing.rotation.z = flap;
       g.rightWing.rotation.z = -flap;
     });
 
-    // Night & Sunset warm flickering Tunisian lanterns
-    const flicker = 0.92 + Math.sin(elapsed * 7.4) * 0.06 + Math.cos(elapsed * 11.3) * 0.04;
-    const targetLamp =
-      (timeOfDay === 'night' ? 2.45 : timeOfDay === 'sunset' ? 1.45 : 0.18) * flicker;
-    nightLampMat.emissiveIntensity += (targetLamp - nightLampMat.emissiveIntensity) * 0.15;
+    // Night & Sunset glowing lanterns
+    const targetLamp = timeOfDay === 'night' ? 1.9 : timeOfDay === 'sunset' ? 1.15 : 0.14;
+    nightLampMat.emissiveIntensity += (targetLamp - nightLampMat.emissiveIntensity) * 0.08;
   };
 
   const dispose = () => {

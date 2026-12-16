@@ -1,23 +1,8 @@
 export type Language = 'en' | 'fr' | 'ar';
 
-export type TokenId = 'carthage' | 'chechia' | 'fennec' | 'falcon' | 'nomad' | 'artist';
+export type TokenId = 'carthage' | 'chechia' | 'fennec' | 'falcon';
 
-export type CharacterAnimState =
-  | 'idle'
-  | 'walk'
-  | 'run'
-  | 'victory'
-  | 'react'
-  | 'phone'
-  | 'dance'
-  | 'laugh'
-  | 'wave';
-
-export type EmoteId = 'dance' | 'laugh' | 'wave' | 'victory';
-export type OutfitStyleId = 'classic' | 'jebba' | 'chechia_suit' | 'modern';
-export type PetCompanionId = 'none' | 'fennec_pet' | 'falcon_pet' | 'camel_pet';
-export type AccessoryId = 'none' | 'sunglasses' | 'lantern' | 'chechia';
-export type BusinessType = 'standard' | 'cafe' | 'restaurant' | 'artisan' | 'resort';
+export type CharacterAnimState = 'idle' | 'walk' | 'run' | 'victory' | 'react' | 'phone';
 
 export type WeatherMode = 'auto' | 'clear' | 'sandstorm' | 'rain' | 'fog';
 export type ResolvedWeather = 'clear' | 'sandstorm' | 'rain' | 'fog';
@@ -115,7 +100,6 @@ export interface PropertyState {
   ownerId: string | null;
   buildings: number; // 0-4 = shops, 5 = hotel
   mortgaged: boolean;
-  businessType?: BusinessType;
 }
 
 export type CharacterSkinId = 'classic' | 'golden_emperor' | 'obsidian_commander' | 'royal_purple';
@@ -137,9 +121,6 @@ export interface Player {
   profileId?: string;
   characterSkin?: CharacterSkinId;
   diceSkin?: DiceSkinId;
-  outfit?: OutfitStyleId;
-  pet?: PetCompanionId;
-  accessory?: AccessoryId;
 }
 
 export type CardEffect =
@@ -234,9 +215,6 @@ export interface PlayerProfile {
   createdAt: number;
   characterSkin?: CharacterSkinId;
   diceSkin?: DiceSkinId;
-  outfit?: OutfitStyleId;
-  pet?: PetCompanionId;
-  accessory?: AccessoryId;
 }
 
 export interface ChatMessage {
@@ -246,9 +224,6 @@ export interface ChatMessage {
   token: TokenId;
   text: string;
   timestamp: number;
-  isPrivate?: boolean;
-  recipientId?: string;
-  recipientName?: string;
 }
 
 export interface PublicRoomSummary {
@@ -256,7 +231,7 @@ export interface PublicRoomSummary {
   title: string;
   hostName: string;
   playerCount: number;
-  maxPlayers: 2 | 3 | 4 | 5 | 6;
+  maxPlayers: 2 | 3 | 4;
   fillWithAI: boolean;
   createdAt: number;
 }
@@ -272,9 +247,6 @@ export interface RoomPeer {
   speaking: boolean;
   connected: boolean;
   characterSkin?: CharacterSkinId;
-  outfit?: OutfitStyleId;
-  pet?: PetCompanionId;
-  accessory?: AccessoryId;
 }
 
 export interface RoomState {
@@ -282,7 +254,7 @@ export interface RoomState {
   title: string;
   isPublic: boolean;
   hostClientId: string;
-  maxPlayers: 2 | 3 | 4 | 5 | 6;
+  maxPlayers: 2 | 3 | 4;
   fillWithAI: boolean;
   aiDifficulty: AIDifficulty;
   started: boolean;
@@ -373,32 +345,6 @@ export interface SeasonalEventState {
   endsAt: number;
 }
 
-export type WeeklyMissionId =
-  | 'weekly_matches_3'
-  | 'weekly_wins_2'
-  | 'weekly_minigames_4'
-  | 'weekly_businesses_2';
-
-export interface WeeklyMissionProgress {
-  id: WeeklyMissionId;
-  progress: number;
-  target: number;
-  completed: boolean;
-  claimed: boolean;
-  rewardCoins: number;
-  rewardDiamonds: number;
-}
-
-export interface FriendRecord {
-  id: string;
-  name: string;
-  token: TokenId;
-  online: boolean;
-  status: string;
-  blocked?: boolean;
-  wins: number;
-}
-
 export interface PlayerProgression {
   playerId: string;
   name: string;
@@ -419,23 +365,13 @@ export interface PlayerProgression {
   lastWheelSpinAt: number;
   missionsDate: string;
   missions: DailyMissionProgress[];
-  weeklyMissionsWeek?: string;
-  weeklyMissions?: WeeklyMissionProgress[];
   achievements: AchievementState[];
   unlockedCharacterSkins: CharacterSkinId[];
   unlockedDiceSkins: DiceSkinId[];
-  unlockedOutfits?: OutfitStyleId[];
-  unlockedPets?: PetCompanionId[];
-  unlockedAccessories?: AccessoryId[];
   equippedCharacterSkin: CharacterSkinId;
   equippedDiceSkin: DiceSkinId;
-  equippedOutfit?: OutfitStyleId;
-  equippedPet?: PetCompanionId;
-  equippedAccessory?: AccessoryId;
   tournamentWeekId: string;
   tournamentPoints: number;
-  tournamentsWon?: number;
-  duelWins?: number;
   seasonalEvent: SeasonalEventState;
   updatedAt: number;
 }
@@ -591,8 +527,7 @@ export type TunisianActivityId =
   | 'cafe'
   | 'football'
   | 'trivia'
-  | 'treasure'
-  | 'mancala';
+  | 'treasure';
 
 export type TunisianRandomEventKind =
   | 'wedding'
@@ -619,7 +554,6 @@ export interface TunisianRandomEvent {
   contestPrompt?: LocalizedText;
   contestOptions?: [LocalizedText, LocalizedText];
   contestCorrectIndex?: 0 | 1;
-  bonusPerBusiness?: BusinessType;
 }
 
 export interface CoopMissionState {
@@ -643,5 +577,4 @@ export interface ActivityProgressStats {
   triviaCorrect: number;
   bestCamelScore: number;
   bestDriveScore: number;
-  mancalaWins?: number;
 }

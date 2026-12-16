@@ -16,24 +16,24 @@ export interface TunisianEnvironmentController {
 }
 
 const OASIS_POOLS = [
-  { x: 18.2, z: -12.6, rx: 4.4, rz: 3.4, rot: 0.32, depth: 0.5 },
-  { x: -18.5, z: -11.8, rx: 3.9, rz: 3.1, rot: -0.28, depth: 0.46 },
-  { x: -17.6, z: 13.8, rx: 3.7, rz: 2.9, rot: 0.45, depth: 0.44 },
+  { x: 14.8, z: -10.4, rx: 3.9, rz: 3.1, rot: 0.32, depth: 0.48 },
+  { x: -15.2, z: -9.8, rx: 3.5, rz: 2.8, rot: -0.28, depth: 0.44 },
+  { x: -14.2, z: 11.4, rx: 3.3, rz: 2.6, rot: 0.45, depth: 0.42 },
 ];
 
 export function getDesertGroundY(x: number, z: number): number {
   const r = Math.hypot(x, z);
   const plateauY = -0.21;
 
-  // Keep the expanded ceremonial carpet & board terrace level
-  const blend = THREE.MathUtils.smoothstep(r, 13.4, 21.8);
+  // Keep the ceremonial carpet & board terrace level
+  const blend = THREE.MathUtils.smoothstep(r, 10.6, 17.8);
 
   // Sweeping barchan Sahara sand dunes outside the board
-  const ridge1 = Math.sin(x * 0.13 + z * 0.075) * 1.25;
-  const ridge2 = Math.cos(z * 0.145 - x * 0.085) * 1.05;
-  const wave3 = Math.sin((x + z) * 0.22) * 0.45;
-  const outerLift = THREE.MathUtils.smoothstep(r, 26, 52) * 2.35;
-  let y = plateauY + blend * (0.58 + ridge1 + ridge2 + wave3 + outerLift);
+  const ridge1 = Math.sin(x * 0.14 + z * 0.08) * 1.15;
+  const ridge2 = Math.cos(z * 0.16 - x * 0.09) * 0.95;
+  const wave3 = Math.sin((x + z) * 0.25) * 0.42;
+  const outerLift = THREE.MathUtils.smoothstep(r, 22, 46) * 2.15;
+  let y = plateauY + blend * (0.55 + ridge1 + ridge2 + wave3 + outerLift);
 
   // Smoothly carve oasis basins for turquoise desert lagoons
   for (const pool of OASIS_POOLS) {
@@ -291,7 +291,7 @@ export function createTunisianEnvironment3D(maxAnisotropy: number): TunisianEnvi
 
   // 1. Sculpted Golden Sahara Terrain
   const sandTex = makeGoldenSandTexture(maxAnisotropy);
-  const terrainGeo = new THREE.PlaneGeometry(210, 210, 100, 100);
+  const terrainGeo = new THREE.PlaneGeometry(176, 176, 92, 92);
   terrainGeo.rotateX(-Math.PI / 2);
 
   const posAttr = terrainGeo.getAttribute('position') as THREE.BufferAttribute;
@@ -330,14 +330,14 @@ export function createTunisianEnvironment3D(maxAnisotropy: number): TunisianEnvi
   group.add(terrainMesh);
   disposables.push(sandTex, terrainGeo, terrainMat);
 
-  // 2. Ceremonial Ornate Tunisian Carpet (زربية تونسية / Mergoum) beneath the bigger Board!
+  // 2. Ceremonial Ornate Tunisian Carpet (زربية تونسية / Mergoum) beneath the Board!
   const carpetTex = makeTunisianCarpetTexture(maxAnisotropy);
   const carpetMat = new THREE.MeshStandardMaterial({
     map: carpetTex,
-    roughness: 0.86,
-    metalness: 0.03,
+    roughness: 0.88,
+    metalness: 0.02,
   });
-  const carpetGeo = new THREE.BoxGeometry(24.2, 0.08, 24.2);
+  const carpetGeo = new THREE.BoxGeometry(19.6, 0.07, 19.6);
   const mainCarpet = new THREE.Mesh(carpetGeo, carpetMat);
   mainCarpet.position.set(0, -0.175, 0);
   mainCarpet.receiveShadow = true;
@@ -346,15 +346,15 @@ export function createTunisianEnvironment3D(maxAnisotropy: number): TunisianEnvi
   disposables.push(carpetTex, carpetGeo, carpetMat);
 
   // Braided wool tassels on East & West edges of the grand Tunisian carpet (InstancedMesh = 1 draw call)
-  const fringeGeo = new THREE.BoxGeometry(0.48, 0.025, 0.14);
+  const fringeGeo = new THREE.BoxGeometry(0.42, 0.025, 0.14);
   const fringeMat = new THREE.MeshStandardMaterial({ color: 0xf7edd2, roughness: 0.9 });
-  const fringePerSide = 54;
+  const fringePerSide = 44;
   const fringeInst = new THREE.InstancedMesh(fringeGeo, fringeMat, fringePerSide * 2);
   const dummy = new THREE.Object3D();
   let fIdx = 0;
   for (let i = 0; i < fringePerSide; i++) {
-    const zPos = -11.75 + (i / (fringePerSide - 1)) * 23.5;
-    [-12.32, 12.32].forEach((xSide) => {
+    const zPos = -9.45 + (i / (fringePerSide - 1)) * 18.9;
+    [-9.98, 9.98].forEach((xSide) => {
       dummy.position.set(xSide, -0.195, zPos);
       dummy.rotation.set(0, (i % 2 === 0 ? 1 : -1) * 0.05, 0);
       dummy.updateMatrix();
@@ -366,18 +366,17 @@ export function createTunisianEnvironment3D(maxAnisotropy: number): TunisianEnvi
   group.add(fringeInst);
   disposables.push(fringeGeo, fringeMat);
 
-  // 3. Shimmering Reflective Turquoise Desert Oasis Lagoons
+  // 3. Shimmering Turquoise Desert Oasis Lagoons
   const oasisMeshes: THREE.Mesh[] = [];
   const waterGeo = new THREE.CircleGeometry(1, 32);
   const waterMat = new THREE.MeshStandardMaterial({
     color: 0x0ea5e9,
     emissive: 0x0369a1,
-    emissiveIntensity: 0.2,
-    roughness: 0.06,
-    metalness: 0.45,
-    envMapIntensity: 1.55,
+    emissiveIntensity: 0.18,
+    roughness: 0.12,
+    metalness: 0.25,
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.9,
   });
   const shoreFoamMat = new THREE.MeshStandardMaterial({
     color: 0x67e8f9,
@@ -535,23 +534,23 @@ export function createTunisianEnvironment3D(maxAnisotropy: number): TunisianEnvi
 
   const palmPlacements: [number, number, number, number][] = [
     // NE Oasis grove
-    [14.8, -15.4, 1.08, 0.4],
-    [21.4, -15.2, 1.24, 2.2],
-    [22.2, -10.2, 0.95, 3.6],
-    [13.8, -9.8, 0.9, 1.2],
+    [12.0, -12.6, 1.05, 0.4],
+    [17.6, -12.8, 1.2, 2.2],
+    [18.2, -8.5, 0.92, 3.6],
+    [11.4, -7.8, 0.88, 1.2],
     // NW Oasis grove
-    [-15.0, -15.0, 1.15, 1.9],
-    [-21.8, -14.2, 1.02, 4.1],
-    [-21.2, -8.8, 0.92, 0.8],
+    [-12.2, -12.4, 1.12, 1.9],
+    [-18.0, -11.8, 0.98, 4.1],
+    [-17.6, -7.2, 0.9, 0.8],
     // SW Oasis grove
-    [-14.5, 16.8, 1.1, 2.7],
-    [-20.6, 16.2, 1.26, 5.1],
-    [-21.0, 11.4, 0.92, 1.4],
+    [-11.8, 13.8, 1.08, 2.7],
+    [-16.8, 13.4, 1.22, 5.1],
+    [-17.2, 9.2, 0.88, 1.4],
     // Perimeter dunes & oasis borders
-    [13.8, 14.0, 1.04, 0.6],
-    [16.8, 16.6, 0.9, 3.3],
-    [-5.8, 13.8, 0.98, 2.0],
-    [5.8, -14.0, 0.96, 4.5],
+    [10.8, 11.4, 1.0, 0.6],
+    [13.4, 13.8, 0.86, 3.3],
+    [-4.6, 11.2, 0.95, 2.0],
+    [4.6, -11.4, 0.92, 4.5],
   ];
   palmPlacements.forEach(([px, pz, sc, rot]) => spawnPalm(px, pz, sc, rot));
 
@@ -705,41 +704,14 @@ export function createTunisianEnvironment3D(maxAnisotropy: number): TunisianEnvi
     group.add(tGroup);
   };
 
-  buildBedouinTent(18.6, 6.2, -Math.PI * 0.62, 1.12);
-  buildBedouinTent(-19.0, 2.8, Math.PI * 0.46, 1.06);
-  buildBedouinTent(3.4, 19.2, -Math.PI * 0.92, 1.16);
-
-  // Decorative Woven Tunisian Carpet Lounges along the Terrace Corners
-  const sideCarpetGeo = new THREE.BoxGeometry(3.4, 0.045, 2.1);
-  disposables.push(sideCarpetGeo);
-  [
-    [10.6, 10.6, -Math.PI / 4],
-    [-10.6, -10.6, -Math.PI / 4],
-  ].forEach(([rx, rz, rot]) => {
-    const lounge = new THREE.Group();
-    const rug = new THREE.Mesh(sideCarpetGeo, carpetMat);
-    rug.position.y = 0.025;
-    rug.receiveShadow = true;
-    const c1 = new THREE.Mesh(cushionGeo, cushionRedMat);
-    c1.position.set(-0.9, 0.1, -0.35);
-    const c2 = new THREE.Mesh(cushionGeo, cushionGoldMat);
-    c2.position.set(0.9, 0.1, 0.35);
-    const tray = new THREE.Mesh(teaTrayGeo, brassMat);
-    tray.position.set(0, 0.09, 0);
-    const teapot = new THREE.Mesh(teapotGeo, brassMat);
-    teapot.position.set(0, 0.2, 0);
-    const lan = new THREE.Mesh(lanternBodyGeo, tentLanternMat);
-    lan.position.set(1.25, 0.16, -0.58);
-    lounge.add(rug, c1, c2, tray, teapot, lan);
-    lounge.position.set(rx, -0.14, rz);
-    lounge.rotation.y = rot;
-    group.add(lounge);
-  });
+  buildBedouinTent(15.2, 5.2, -Math.PI * 0.62, 1.08);
+  buildBedouinTent(-15.6, 2.2, Math.PI * 0.46, 1.02);
+  buildBedouinTent(2.8, 15.8, -Math.PI * 0.92, 1.12);
 
   // 6. Berber Desert Arch / Well (بئر الصحراء) & Pottery Cluster
   const wellGroup = new THREE.Group();
-  const wellX = -4.6;
-  const wellZ = 17.6;
+  const wellX = -3.6;
+  const wellZ = 14.5;
   wellGroup.position.set(wellX, getDesertGroundY(wellX, wellZ), wellZ);
   const wellRing = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.88, 0.65, 14, 1, true), rockMat);
   wellRing.position.y = 0.32;
@@ -865,29 +837,29 @@ export function createTunisianEnvironment3D(maxAnisotropy: number): TunisianEnvi
 
   const camels: AnimatedCamel[] = [
     {
-      ...buildArticulatedCamel(1.16),
-      centerX: 17.8,
-      centerZ: 13.8,
-      radiusX: 4.5,
-      radiusZ: 2.9,
+      ...buildArticulatedCamel(1.12),
+      centerX: 14.5,
+      centerZ: 11.2,
+      radiusX: 4.2,
+      radiusZ: 2.6,
       speed: 0.24,
       phase: 0.2,
     },
     {
-      ...buildArticulatedCamel(1.02),
-      centerX: 17.8,
-      centerZ: 13.8,
-      radiusX: 4.5,
-      radiusZ: 2.9,
+      ...buildArticulatedCamel(0.98),
+      centerX: 14.5,
+      centerZ: 11.2,
+      radiusX: 4.2,
+      radiusZ: 2.6,
       speed: 0.24,
       phase: 0.85,
     },
     {
-      ...buildArticulatedCamel(1.1),
-      centerX: -18.0,
-      centerZ: -2.8,
-      radiusX: 3.3,
-      radiusZ: 5.2,
+      ...buildArticulatedCamel(1.06),
+      centerX: -14.8,
+      centerZ: -2.4,
+      radiusX: 3.1,
+      radiusZ: 4.8,
       speed: 0.2,
       phase: 2.4,
     },
@@ -928,11 +900,11 @@ export function createTunisianEnvironment3D(maxAnisotropy: number): TunisianEnvi
   const mountainInst = new THREE.InstancedMesh(mountainGeo, mountainMat, mountainCount);
   for (let i = 0; i < mountainCount; i++) {
     const a = (i / mountainCount) * Math.PI * 2 + (i % 2) * 0.08;
-    const dist = 58 + (i % 4) * 6.0;
+    const dist = 50 + (i % 4) * 5.5;
     const mx = Math.cos(a) * dist;
     const mz = Math.sin(a) * dist;
-    const width = 10.5 + (i % 5) * 3.6;
-    const height = 8.2 + ((i * 3) % 7) * 2.2;
+    const width = 9.5 + (i % 5) * 3.4;
+    const height = 7.5 + ((i * 3) % 7) * 2.1;
     dummy.position.set(mx, height * 0.42 - 0.6, mz);
     dummy.rotation.set(0, a * 1.7, 0);
     dummy.scale.set(width, height, width * 0.85);

@@ -4,23 +4,16 @@ import {
   Bot,
   Coins,
   Compass,
-  Crown,
-  Gamepad2,
   Gem,
   Gift,
   Globe,
   Lock,
   LogOut,
-  MessageSquare,
   Mic,
   MicOff,
-  Music2,
-  Pause,
   Play,
   RefreshCw,
   RotateCcw,
-  Settings,
-  ShoppingBag,
   Sparkles,
   Trophy,
   User,
@@ -28,7 +21,6 @@ import {
   Volume2,
   VolumeX,
   X,
-  Zap,
 } from 'lucide-react';
 import { TOKEN_META, TRANSLATIONS } from '../data/translations';
 import {
@@ -38,7 +30,6 @@ import {
 } from '../lib/multiplayerClient';
 import {
   AIDifficulty,
-  ChatMessage,
   GameState,
   Language,
   PlayerProfile,
@@ -94,19 +85,19 @@ interface MainMenuProps {
   onCreateOnlineRoom: (params: {
     name: string;
     token: TokenId;
-    maxPlayers: 2 | 3 | 4 | 5 | 6;
+    maxPlayers: 2 | 3 | 4;
     fillWithAI: boolean;
     aiDifficulty: AIDifficulty;
     isPublic: boolean;
     title: string;
   }) => void;
   onJoinOnlineRoom: (params: { code: string; name: string; token: TokenId }) => void;
-  onQuickMatch: (params: { name: string; token: TokenId; maxPlayers?: 2 | 3 | 4 | 5 | 6 }) => void;
+  onQuickMatch: (params: { name: string; token: TokenId }) => void;
   onRefreshPublicRooms: () => void;
   onUpdateOnlineLobby: (patch: {
     name?: string;
     token?: TokenId;
-    maxPlayers?: 2 | 3 | 4 | 5 | 6;
+    maxPlayers?: 2 | 3 | 4;
     fillWithAI?: boolean;
     aiDifficulty?: AIDifficulty;
     isPublic?: boolean;
@@ -114,16 +105,6 @@ interface MainMenuProps {
   onLeaveOnlineRoom: () => void;
   onStartOnlineGame: () => void;
   onSendChat: (text: string) => void;
-  onSendPrivateMessage?: (recipientId: string, text: string) => void;
-  privateMessages?: ChatMessage[];
-  pushToTalk?: boolean;
-  pttHeld?: boolean;
-  mutedPeerIds?: string[];
-  blockedPeerIds?: string[];
-  onTogglePushToTalk?: () => void;
-  onSetPttHeld?: (held: boolean) => void;
-  onTogglePeerMute?: (clientId: string) => void;
-  onTogglePeerBlock?: (clientId: string) => void;
   onToggleMic: () => void;
   onToggleMuteMic: () => void;
   onChangeVoiceVolume: (vol: number) => void;
@@ -131,22 +112,13 @@ interface MainMenuProps {
   onSelectAudioOutput: (deviceId: string) => void;
   onOpenMicSetup: () => void;
   onUnlockAudio: () => void;
+  recordedVoicesCount?: number;
+  onOpenVoiceStudio?: () => void;
   onOpenActivities?: () => void;
   onOpenWelcome?: () => void;
-  onOpenTournaments?: () => void;
-  onOpenFriendsChat?: () => void;
-  onOpenSettings?: () => void;
-  musicPlaying?: boolean;
-  musicVolume?: number;
-  sfxVolume?: number;
-  sfxMuted?: boolean;
-  onToggleMusic?: () => void;
-  onChangeMusicVolume?: (v: number) => void;
-  onChangeSfxVolume?: (v: number) => void;
-  onToggleSfxMute?: () => void;
 }
 
-const ALL_TOKENS: TokenId[] = ['carthage', 'chechia', 'fennec', 'falcon', 'nomad', 'artist'];
+const ALL_TOKENS: TokenId[] = ['carthage', 'chechia', 'fennec', 'falcon'];
 
 const MP_LABELS: Record<
   Language,
@@ -243,16 +215,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onLeaveOnlineRoom,
   onStartOnlineGame,
   onSendChat,
-  onSendPrivateMessage,
-  privateMessages = [],
-  pushToTalk = false,
-  pttHeld = false,
-  mutedPeerIds = [],
-  blockedPeerIds = [],
-  onTogglePushToTalk,
-  onSetPttHeld,
-  onTogglePeerMute,
-  onTogglePeerBlock,
   onToggleMic,
   onToggleMuteMic,
   onChangeVoiceVolume,
@@ -260,25 +222,16 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onSelectAudioOutput,
   onOpenMicSetup,
   onUnlockAudio,
+  recordedVoicesCount = 0,
+  onOpenVoiceStudio,
   onOpenActivities,
   onOpenWelcome,
-  onOpenTournaments,
-  onOpenFriendsChat,
-  onOpenSettings,
-  musicPlaying = true,
-  musicVolume = 0.55,
-  sfxVolume = 0.85,
-  sfxMuted = false,
-  onToggleMusic,
-  onChangeMusicVolume,
-  onChangeSfxVolume,
-  onToggleSfxMute,
 }) => {
   const t = TRANSLATIONS[language];
   const mp = MP_LABELS[language];
   const [heroError, setHeroError] = useState(false);
   const [showRules, setShowRules] = useState(false);
-  const [playerCount, setPlayerCount] = useState<2 | 3 | 4 | 5 | 6>(2);
+  const [playerCount, setPlayerCount] = useState<2 | 3 | 4>(2);
   const [previewToken, setPreviewToken] = useState<TokenId>('carthage');
   const [setupMode, setSetupMode] = useState<'local' | 'online'>(
     initialRoomCode || onlineRoom ? 'online' : 'local'
@@ -286,7 +239,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   const [onlineName, setOnlineName] = useState(profiles[0]?.name || 'Hannibal');
   const [onlineToken, setOnlineToken] = useState<TokenId>(profiles[0]?.preferredToken || 'carthage');
   const [joinCodeInput, setJoinCodeInput] = useState(initialRoomCode);
-  const [onlineMaxPlayers, setOnlineMaxPlayers] = useState<2 | 3 | 4 | 5 | 6>(4);
+  const [onlineMaxPlayers, setOnlineMaxPlayers] = useState<2 | 3 | 4>(4);
   const [onlineFillAI, setOnlineFillAI] = useState(true);
   const [onlineAIDiff, setOnlineAIDiff] = useState<AIDifficulty>('strategist');
   const [onlineIsPublic, setOnlineIsPublic] = useState(true);
@@ -316,8 +269,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({
     { name: 'Merchant AI', token: 'chechia', isAI: true, aiDifficulty: 'strategist' },
     { name: 'Corsair AI', token: 'fennec', isAI: true, aiDifficulty: 'tycoon' },
     { name: 'Tycoon AI', token: 'falcon', isAI: true, aiDifficulty: 'casual' },
-    { name: 'Nomad AI', token: 'nomad', isAI: true, aiDifficulty: 'strategist' },
-    { name: 'Artisan AI', token: 'artist', isAI: true, aiDifficulty: 'tycoon' },
   ]);
 
   const updateDraft = (idx: number, patch: Partial<PlayerSetupDraft>) => {
@@ -416,6 +367,20 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             </button>
           )}
 
+          {onOpenVoiceStudio && (
+            <button
+              type="button"
+              onClick={onOpenVoiceStudio}
+              className="min-h-[44px] px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-bold text-slate-800 inline-flex items-center gap-1.5 hover:bg-slate-50 shadow-xs whitespace-nowrap shrink-0"
+            >
+              <Mic className="w-4 h-4 text-[#C8102E]" />
+              <span className="hidden md:inline">{t.voiceStudioTitle.split('&')[0].trim()}</span>
+              <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-[10px] font-extrabold text-slate-700 tabular-nums">
+                {recordedVoicesCount}/47
+              </span>
+            </button>
+          )}
+
           {onOpenWelcome && (
             <button
               type="button"
@@ -450,241 +415,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         </div>
       </header>
 
-      {/* Compact Main Menu Music & Sound Effects Volume Controls */}
-      {onChangeMusicVolume && onChangeSfxVolume && (
-        <div
-          dir={language === 'ar' ? 'rtl' : 'ltr'}
-          className="w-full max-w-6xl mx-auto px-4 pb-2"
-        >
-          <div className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2 shadow-xs flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 flex-1 min-w-[200px]">
-              {onToggleMusic && (
-                <button
-                  type="button"
-                  onClick={onToggleMusic}
-                  aria-label={musicPlaying ? 'Pause Music' : 'Play Music'}
-                  className={`min-w-[34px] min-h-[34px] rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                    musicPlaying && !muted
-                      ? 'bg-[#164E9F] text-white'
-                      : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  {musicPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                </button>
-              )}
-              <div className="flex-1 min-w-0 space-y-0.5">
-                <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-800">
-                  <span className="inline-flex items-center gap-1 truncate">
-                    <Music2 className="w-3.5 h-3.5 text-[#164E9F] shrink-0" />
-                    <span>{t.musicVolume}</span>
-                  </span>
-                  <span className="tabular-nums text-[#164E9F]">
-                    {!musicPlaying || muted ? '0%' : `${Math.round(musicVolume * 100)}%`}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={Math.round(musicVolume * 100)}
-                  onChange={(e) => onChangeMusicVolume(Number(e.target.value) / 100)}
-                  aria-label={t.musicVolume}
-                  className="w-full accent-[#164E9F] h-1.5 bg-slate-200 rounded-lg cursor-pointer"
-                />
-              </div>
-            </div>
-
-            <div className="hidden sm:block w-px h-7 bg-slate-200" aria-hidden="true" />
-
-            <div className="flex items-center gap-2.5 flex-1 min-w-[200px]">
-              {onToggleSfxMute && (
-                <button
-                  type="button"
-                  onClick={onToggleSfxMute}
-                  aria-label={sfxMuted ? 'Unmute Sound Effects' : 'Mute Sound Effects'}
-                  className={`min-w-[34px] min-h-[34px] rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                    sfxMuted || muted
-                      ? 'bg-slate-100 text-slate-400'
-                      : 'bg-amber-100 text-amber-800'
-                  }`}
-                >
-                  {sfxMuted || muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                </button>
-              )}
-              <div className="flex-1 min-w-0 space-y-0.5">
-                <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-800">
-                  <span className="inline-flex items-center gap-1 truncate">
-                    <Sparkles className="w-3.5 h-3.5 text-[#C8102E] shrink-0" />
-                    <span>{t.sfxVolume}</span>
-                  </span>
-                  <span className="tabular-nums text-[#C8102E]">
-                    {sfxMuted || muted ? '0%' : `${Math.round(sfxVolume * 100)}%`}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={sfxMuted ? 0 : Math.round(sfxVolume * 100)}
-                  onChange={(e) => onChangeSfxVolume(Number(e.target.value) / 100)}
-                  aria-label={t.sfxVolume}
-                  className="w-full accent-[#C58B2A] h-1.5 bg-slate-200 rounded-lg cursor-pointer"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Main Responsive Layout */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 pb-8 pt-1 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* 10-Destination Unified Command Hub */}
-        <nav
-          aria-label="Game Hub Navigation"
-          className="lg:col-span-12 grid grid-cols-2 sm:grid-cols-5 gap-2"
-        >
-          {[
-            {
-              id: 'play-online',
-              label:
-                language === 'ar'
-                  ? 'العب أونلاين'
-                  : language === 'fr'
-                  ? 'Jouer en Ligne'
-                  : 'Play Online',
-              icon: Globe,
-              accent: 'bg-[#164E9F] text-white border-[#164E9F]',
-              onClick: () => setSetupMode('online'),
-            },
-            {
-              id: 'play-friends',
-              label:
-                language === 'ar'
-                  ? 'العب مع الأصدقاء'
-                  : language === 'fr'
-                  ? 'Avec Amis'
-                  : 'Play With Friends',
-              icon: Users,
-              accent: 'bg-white text-slate-900 border-slate-200 hover:bg-slate-50',
-              onClick: () => setSetupMode('local'),
-            },
-            {
-              id: 'create-room',
-              label:
-                language === 'ar'
-                  ? 'إنشاء غرفة'
-                  : language === 'fr'
-                  ? 'Créer Salon'
-                  : 'Create Room',
-              icon: Sparkles,
-              accent: 'bg-white text-slate-900 border-slate-200 hover:bg-slate-50',
-              onClick: () => setSetupMode('online'),
-            },
-            {
-              id: 'quick-match',
-              label:
-                language === 'ar'
-                  ? 'مباراة سريعة'
-                  : language === 'fr'
-                  ? 'Partie Rapide'
-                  : 'Quick Match',
-              icon: Zap,
-              accent: 'bg-emerald-700 text-white border-emerald-700 hover:bg-emerald-800',
-              onClick: () =>
-                onQuickMatch({
-                  name: onlineName.trim() || 'Hannibal',
-                  token: onlineToken,
-                  maxPlayers: onlineMaxPlayers,
-                }),
-            },
-            {
-              id: 'mini-games',
-              label:
-                language === 'ar'
-                  ? 'ألعاب مصغرة'
-                  : language === 'fr'
-                  ? 'Mini-Jeux'
-                  : 'Mini Games',
-              icon: Gamepad2,
-              accent: 'bg-white text-slate-900 border-slate-200 hover:bg-slate-50',
-              onClick: () => onOpenActivities?.(),
-            },
-            {
-              id: 'tournaments',
-              label:
-                language === 'ar'
-                  ? 'البطولات'
-                  : language === 'fr'
-                  ? 'Tournois'
-                  : 'Tournaments',
-              icon: Crown,
-              accent: 'bg-amber-50 text-amber-950 border-amber-300 hover:bg-amber-100',
-              onClick: () => onOpenTournaments?.(),
-            },
-            {
-              id: 'friends-chat',
-              label:
-                language === 'ar'
-                  ? 'الأصدقاء والدردشة'
-                  : language === 'fr'
-                  ? 'Amis & Chat'
-                  : 'Friends & Chat',
-              icon: MessageSquare,
-              accent: 'bg-white text-slate-900 border-slate-200 hover:bg-slate-50',
-              onClick: () => onOpenFriendsChat?.(),
-            },
-            {
-              id: 'shop',
-              label:
-                language === 'ar'
-                  ? 'المتجر'
-                  : language === 'fr'
-                  ? 'Boutique'
-                  : 'Shop',
-              icon: ShoppingBag,
-              accent: 'bg-white text-slate-900 border-slate-200 hover:bg-slate-50',
-              onClick: () => onOpenRewards('skins'),
-            },
-            {
-              id: 'profile',
-              label:
-                language === 'ar'
-                  ? 'الملف الشخصي'
-                  : language === 'fr'
-                  ? 'Profil'
-                  : 'Profile',
-              icon: User,
-              accent: 'bg-white text-slate-900 border-slate-200 hover:bg-slate-50',
-              onClick: onOpenProfiles,
-            },
-            {
-              id: 'settings',
-              label:
-                language === 'ar'
-                  ? 'الإعدادات'
-                  : language === 'fr'
-                  ? 'Paramètres'
-                  : 'Settings',
-              icon: Settings,
-              accent: 'bg-white text-slate-900 border-slate-200 hover:bg-slate-50',
-              onClick: () => onOpenSettings?.(),
-            },
-          ].map((hub) => {
-            const Icon = hub.icon;
-            return (
-              <button
-                key={hub.id}
-                type="button"
-                onClick={hub.onClick}
-                className={`min-h-[44px] px-3 py-2 rounded-2xl border text-xs font-extrabold flex items-center justify-center gap-2 shadow-xs transition-all active:scale-[0.98] whitespace-nowrap ${hub.accent}`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{hub.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 pb-8 pt-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Hero Card (Sidi Bou Said Illustration) */}
         <section className="lg:col-span-5 space-y-4">
           <div className="relative rounded-3xl overflow-hidden shadow-lg border border-[#C58B2A]/35 aspect-[16/10] lg:aspect-[4/3] bg-[#164E9F]">
@@ -714,9 +446,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           <CharacterPreview3D
             token={previewToken}
             characterSkin={progression?.equippedCharacterSkin || 'classic'}
-            outfit={progression?.equippedOutfit || 'classic'}
-            pet={progression?.equippedPet || 'none'}
-            accessory={progression?.equippedAccessory || 'none'}
             language={language}
           />
 
@@ -734,10 +463,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 <div className="min-w-0">
                   <span className="font-extrabold text-sm block truncate">
                     {language === 'ar'
-                      ? 'عالم المغامرات والأنشطة التونسية (9 ألعاب + المنقلة)'
+                      ? 'عالم المغامرات والأنشطة التونسية (8 ألعاب)'
                       : language === 'fr'
-                      ? '9 Activités & Mini-Jeux Tunisiens'
-                      : '9 Tunisian Interactive Activities'}
+                      ? '8 Activités & Mini-Jeux Tunisiens'
+                      : '8 Tunisian Interactive Activities'}
                   </span>
                   <span className="text-xs text-slate-300 truncate block">
                     {language === 'ar'
@@ -811,19 +540,19 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900">
                   {t.newGame}
                 </h2>
-                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl flex-wrap">
-                  {([2, 3, 4, 5, 6] as const).map((count) => (
+                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
+                  {([2, 3, 4] as const).map((count) => (
                     <button
                       key={count}
                       type="button"
                       onClick={() => setPlayerCount(count)}
-                      className={`min-h-[38px] px-3 py-1 rounded-lg text-xs font-bold transition-colors tabular-nums whitespace-nowrap ${
+                      className={`min-h-[38px] px-3.5 py-1 rounded-lg text-xs font-bold transition-colors tabular-nums ${
                         playerCount === count
                           ? 'bg-white text-[#164E9F] shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      {count}P
+                      {count} {t.players}
                     </button>
                   ))}
                 </div>
@@ -1059,7 +788,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     </button>
                   </div>
                   <div className="flex items-center gap-1 p-1 bg-white rounded-xl border border-slate-200">
-                    {([2, 3, 4, 5, 6] as const).map((cnt) => (
+                    {([2, 3, 4] as const).map((cnt) => (
                       <button
                         key={cnt}
                         type="button"
@@ -1225,14 +954,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 audioPlaybackBlocked={audioPlaybackBlocked}
                 supportsSinkSelection={supportsSinkSelection}
                 listAudioOutputs={listAudioOutputs}
-                pushToTalk={pushToTalk}
-                pttHeld={pttHeld}
-                mutedPeerIds={mutedPeerIds}
-                blockedPeerIds={blockedPeerIds}
-                onTogglePushToTalk={onTogglePushToTalk}
-                onSetPttHeld={onSetPttHeld}
-                onTogglePeerMute={onTogglePeerMute}
-                onTogglePeerBlock={onTogglePeerBlock}
                 onToggleMic={onToggleMic}
                 onToggleMuteMic={onToggleMuteMic}
                 onChangeVoiceVolume={onChangeVoiceVolume}
@@ -1349,12 +1070,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 compact
                 language={language}
                 messages={onlineRoom.chatMessages || []}
-                privateMessages={privateMessages}
-                peers={onlineRoom.peers}
-                blockedPeerIds={blockedPeerIds}
                 myClientId={myClientId}
                 onSendMessage={onSendChat}
-                onSendPrivateMessage={onSendPrivateMessage}
               />
 
               {onlineRoom.hostClientId === myClientId ? (

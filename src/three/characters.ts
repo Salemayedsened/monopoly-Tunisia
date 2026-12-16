@@ -1,21 +1,12 @@
 import * as THREE from 'three';
 import {
-  AccessoryId,
   CharacterAnimState,
   CharacterSkinId,
   NpcOutfitId,
-  OutfitStyleId,
-  PetCompanionId,
   PlayerAttireId,
   TokenId,
   VoiceEmotion,
 } from '../types/game';
-
-export interface CharacterRigOptions {
-  outfit?: OutfitStyleId;
-  pet?: PetCompanionId;
-  accessory?: AccessoryId;
-}
 
 export interface CharacterRig {
   root: THREE.Group;
@@ -27,7 +18,6 @@ export interface CharacterRig {
   rightLeg: THREE.Group;
   phoneGroup: THREE.Group;
   capeOrTail?: THREE.Object3D;
-  petGroup?: THREE.Group;
   desertAttireGroup: THREE.Group;
   coastalAttireGroup: THREE.Group;
   jailAttireGroup: THREE.Group;
@@ -163,10 +153,8 @@ function getSkinPalette(skinId: CharacterSkinId) {
 export function createCharacterRig(
   token: TokenId,
   accentHex: string,
-  skinId: CharacterSkinId = 'classic',
-  options: CharacterRigOptions = {}
+  skinId: CharacterSkinId = 'classic'
 ): CharacterRig {
-  const { outfit = 'classic', pet = 'none', accessory = 'none' } = options;
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
@@ -208,12 +196,10 @@ export function createCharacterRig(
   const legColor =
     token === 'carthage'
       ? makeMat(skinId === 'obsidian_commander' ? 0x0f172a : 0x92400e, 0.5, 0.3)
-      : token === 'falcon' || token === 'artist'
+      : token === 'falcon'
       ? makeMat(skinId === 'royal_purple' ? 0x3b0764 : 0x1e293b, 0.65, 0.05)
       : token === 'fennec'
       ? makeMat(0x1f2937, 0.7, 0.05)
-      : token === 'nomad'
-      ? makeMat(0x312e81, 0.7, 0.05)
       : makeMat(0xf1f5f9, 0.75, 0.02);
 
   [leftLeg, rightLeg].forEach((leg) => {
@@ -414,92 +400,6 @@ export function createCharacterRig(
     crescent.position.set(0, 0.28, 0.18);
     head.add(bandana, hatBrim, hatCrown, crescent);
     brows = addCartoonEyes(head, 0.2, true, false);
-  } else if (token === 'nomad') {
-    // SAHARA NOMAD — Indigo Tagelmust & Star Staff
-    const indigoMat = makeMat(skinId === 'classic' ? 0x4338ca : pal.fabricHex, 0.7, 0.08);
-    const sandRobeMat = makeMat(0xfef3c7, 0.78, 0.03);
-    const tunic = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.56, 16), indigoMat);
-    tunic.position.y = -0.04;
-    tunic.castShadow = true;
-    const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.1, 16), goldMat);
-    sash.position.y = -0.06;
-    torso.add(tunic, sash);
-
-    const cloakGroup = new THREE.Group();
-    cloakGroup.position.set(0, 0.2, -0.18);
-    const cloakMesh = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.6, 0.05), sandRobeMat);
-    cloakMesh.position.set(0, -0.3, -0.04);
-    cloakMesh.rotation.x = 0.12;
-    cloakGroup.add(cloakMesh);
-    torso.add(cloakGroup);
-    capeOrTail = cloakGroup;
-
-    [leftArm, rightArm].forEach((arm) => {
-      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.32, 10), indigoMat);
-      sleeve.position.y = -0.16;
-      sleeve.castShadow = true;
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 10), skinMat);
-      hand.position.y = -0.35;
-      arm.add(sleeve, hand);
-    });
-
-    // Nomad Compass Staff in Right Hand
-    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.92, 8), makeMat(0x78350f, 0.65, 0.1));
-    staff.position.set(0, -0.18, 0.1);
-    const starGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), goldMat);
-    starGem.position.set(0, 0.31, 0.1);
-    rightArm.add(staff, starGem);
-
-    // Indigo Tagelmust Turban
-    const tagel = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.085, 10, 20), indigoMat);
-    tagel.rotation.x = Math.PI / 2 - 0.1;
-    tagel.position.y = 0.2;
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.15, 14), indigoMat);
-    crown.position.y = 0.26;
-    const veil = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.05), indigoMat);
-    veil.position.set(0, -0.08, 0.2);
-    head.add(tagel, crown, veil);
-    brows = addCartoonEyes(head, 0.21);
-  } else if (token === 'artist') {
-    // SIDI BOU SAID ARTIST — Blue & White Sweater, Beret & Paint Palette
-    const shirtMat = makeMat(skinId === 'classic' ? 0x059669 : pal.fabricHex, 0.68, 0.05);
-    const stripeMat = makeMat(0xf8fafc, 0.72, 0.02);
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.48, 16), shirtMat);
-    body.castShadow = true;
-    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.1, 16), stripeMat);
-    stripe.position.y = 0.05;
-    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.045, 8, 16), crimsonMat);
-    scarf.rotation.x = Math.PI / 2;
-    scarf.position.y = 0.22;
-    torso.add(body, stripe, scarf);
-
-    [leftArm, rightArm].forEach((arm) => {
-      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.06, 0.34, 10), shirtMat);
-      sleeve.position.y = -0.17;
-      sleeve.castShadow = true;
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 10), skinMat);
-      hand.position.y = -0.36;
-      arm.add(sleeve, hand);
-    });
-
-    // Wooden Palette on Left Arm & Brush in Right Hand
-    const palette = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.025, 14), makeMat(0xb45309, 0.6, 0.1));
-    palette.rotation.x = Math.PI / 2 - 0.3;
-    palette.position.set(-0.08, -0.32, 0.12);
-    leftArm.add(palette);
-    const brush = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.015, 0.34, 8), goldMat);
-    brush.rotation.x = Math.PI / 2;
-    brush.position.set(0, -0.36, 0.18);
-    rightArm.add(brush);
-
-    // Classic Artist Beret & Jasmine Sprig
-    const beret = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.1, 16), makeMat(0x164e9f, 0.55, 0.08));
-    beret.position.set(0.03, 0.22, 0);
-    beret.rotation.z = -0.18;
-    const pin = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), stripeMat);
-    pin.position.set(-0.18, 0.18, 0.12);
-    head.add(beret, pin);
-    brows = addCartoonEyes(head, 0.2);
   } else {
     // MODERN TUNISIAN BUSINESSMAN
     const suitMat = makeMat(skinId === 'classic' ? 0x1e3a8a : pal.fabricHex, 0.45, 0.15);
@@ -539,119 +439,6 @@ export function createCharacterRig(
     quiff.rotation.x = -0.25;
     head.add(hair, quiff);
     brows = addCartoonEyes(head, 0.2, false, true);
-  }
-
-  // Optional Equipped Outfit Style Overlay (Jebba / Chechia Suit / Modern)
-  if (outfit === 'jebba') {
-    const outerJebba = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.245, 0.31, 0.46, 16),
-      makeMat(0xf8fafc, 0.72, 0.04)
-    );
-    outerJebba.position.y = -0.04;
-    const goldSash = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.08, 16), goldMat);
-    goldSash.position.y = -0.1;
-    torso.add(outerJebba, goldSash);
-  } else if (outfit === 'chechia_suit') {
-    const vestOverlay = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.24, 0.24, 0.34, 16),
-      makeMat(0x164e9f, 0.55, 0.14)
-    );
-    vestOverlay.position.y = 0.04;
-    const trimOverlay = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.49), goldMat);
-    trimOverlay.position.y = 0.04;
-    torso.add(vestOverlay, trimOverlay);
-  } else if (outfit === 'modern') {
-    const blazer = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.238, 0.23, 0.42, 16),
-      makeMat(0x0f172a, 0.42, 0.2)
-    );
-    blazer.position.y = 0.02;
-    const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.48), crimsonMat);
-    lapel.position.y = 0.06;
-    torso.add(blazer, lapel);
-  }
-
-  // Optional Equipped Accessories (Sunglasses / Brass Lantern / Chechia Hat)
-  if (accessory === 'sunglasses') {
-    const glassesLens = makeMat(0x0f172a, 0.12, 0.9);
-    const lLens = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.04), glassesLens);
-    lLens.position.set(-0.09, 0.03, 0.235);
-    const rLens = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.04), glassesLens);
-    rLens.position.set(0.09, 0.03, 0.235);
-    head.add(lLens, rLens);
-  } else if (accessory === 'chechia') {
-    const topChechia = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.16, 16), crimsonMat);
-    topChechia.position.y = 0.26;
-    head.add(topChechia);
-  } else if (accessory === 'lantern') {
-    const handLantern = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.055, 0.055, 0.13, 8),
-      makeMat(0xfef08a, 0.3, 0.2, 0xf59e0b, 0.9)
-    );
-    handLantern.position.set(0, -0.43, 0.14);
-    leftArm.add(handLantern);
-  }
-
-  // Optional 3D Companion Pet beside Character Pedestal
-  let petGroup: THREE.Group | undefined;
-  if (pet !== 'none') {
-    petGroup = new THREE.Group();
-    petGroup.position.set(0.46, 0, 0.18);
-    if (pet === 'fennec_pet') {
-      const furMat = makeMat(0xf59e0b, 0.72, 0.02);
-      const creamMat = makeMat(0xfef3c7, 0.8, 0.02);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.28), furMat);
-      body.position.y = 0.12;
-      const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 10), furMat);
-      pHead.position.set(0, 0.22, 0.14);
-      const lEar = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.15, 6), creamMat);
-      lEar.position.set(-0.06, 0.34, 0.12);
-      const rEar = lEar.clone();
-      rEar.position.x = 0.06;
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.22, 8), creamMat);
-      tail.rotation.x = -Math.PI / 3;
-      tail.position.set(0, 0.16, -0.18);
-      petGroup.add(body, pHead, lEar, rEar, tail);
-    } else if (pet === 'falcon_pet') {
-      const featherMat = makeMat(0x78350f, 0.65, 0.08);
-      const breastMat = makeMat(0xfde68a, 0.7, 0.05);
-      const perch = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.42, 8), goldMat);
-      perch.position.y = 0.21;
-      const torsoF = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.26, 10), featherMat);
-      torsoF.rotation.x = Math.PI;
-      torsoF.position.y = 0.48;
-      const chestF = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), breastMat);
-      chestF.position.set(0, 0.5, 0.04);
-      const headF = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), featherMat);
-      headF.position.set(0, 0.62, 0.03);
-      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.06, 6), goldMat);
-      beak.rotation.x = Math.PI / 2;
-      beak.position.set(0, 0.61, 0.1);
-      petGroup.add(perch, torsoF, chestF, headF, beak);
-    } else if (pet === 'camel_pet') {
-      const sandMat = makeMat(0xd97706, 0.75, 0.03);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.34), sandMat);
-      body.position.y = 0.22;
-      const hump = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), sandMat);
-      hump.position.y = 0.34;
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.24, 8), sandMat);
-      neck.rotation.x = 0.35;
-      neck.position.set(0, 0.36, 0.18);
-      const cHead = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.13), sandMat);
-      cHead.position.set(0, 0.48, 0.24);
-      const legs = [
-        [-0.06, -0.11],
-        [0.06, -0.11],
-        [-0.06, 0.11],
-        [0.06, 0.11],
-      ].map(([lx, lz]) => {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.022, 0.16, 6), sandMat);
-        leg.position.set(lx, 0.08, lz);
-        return leg;
-      });
-      petGroup.add(body, hump, neck, cHead, ...legs);
-    }
-    root.add(petGroup);
   }
 
   // Attach miniature 3D Smartphone with glowing Spotify screen to left hand
@@ -752,7 +539,6 @@ export function createCharacterRig(
     rightLeg,
     phoneGroup,
     capeOrTail,
-    petGroup,
     desertAttireGroup,
     coastalAttireGroup,
     jailAttireGroup,
@@ -1045,29 +831,9 @@ export function updateCharacterAnimation(
   inJail = false,
   usingPhone = false
 ) {
-  const {
-    bodyGroup,
-    head,
-    leftArm,
-    rightArm,
-    leftLeg,
-    rightLeg,
-    phoneGroup,
-    capeOrTail,
-    petGroup,
-    token,
-  } = rig;
-  phoneGroup.visible =
-    usingPhone && !inJail && state !== 'victory' && state !== 'react' && state !== 'dance';
+  const { bodyGroup, head, leftArm, rightArm, leftLeg, rightLeg, phoneGroup, capeOrTail, token } = rig;
+  phoneGroup.visible = usingPhone && !inJail && state !== 'victory' && state !== 'react';
   setCharacterWorried(rig, inJail || state === 'react');
-
-  if (petGroup) {
-    const moving = state === 'walk' || state === 'run' || state === 'dance' || state === 'victory';
-    petGroup.position.y = moving
-      ? Math.abs(Math.sin(elapsed * 8)) * 0.12
-      : Math.sin(elapsed * 2.6) * 0.03;
-    petGroup.rotation.y = Math.sin(elapsed * 1.9) * 0.18;
-  }
 
   if (inJail && state === 'idle') {
     // Comical shivering behind prison bars
@@ -1087,63 +853,9 @@ export function updateCharacterAnimation(
     return;
   }
 
-  if (state === 'dance') {
-    // Joyful Tunisian Mezoued celebration dance
-    const beat = elapsed * 10.5;
-    bodyGroup.position.y = Math.abs(Math.sin(beat)) * 0.2;
-    bodyGroup.rotation.x = 0;
-    bodyGroup.rotation.y = Math.sin(beat * 0.5) * 0.48;
-    bodyGroup.rotation.z = Math.cos(beat * 0.5) * 0.12;
-    leftArm.rotation.x = -1.7 + Math.sin(beat) * 0.55;
-    rightArm.rotation.x = -1.7 - Math.sin(beat) * 0.55;
-    leftArm.rotation.z = 0.45 + Math.cos(beat) * 0.25;
-    rightArm.rotation.z = -0.45 - Math.cos(beat) * 0.25;
-    leftLeg.rotation.x = Math.sin(beat) * 0.35;
-    rightLeg.rotation.x = -Math.sin(beat) * 0.35;
-    head.rotation.y = Math.sin(beat * 0.5) * 0.24;
-    head.rotation.z = Math.sin(beat) * 0.14;
-    return;
-  }
-
-  if (state === 'laugh') {
-    const chuck = elapsed * 14;
-    bodyGroup.position.y = Math.abs(Math.sin(chuck)) * 0.1;
-    bodyGroup.rotation.x = -0.1 + Math.sin(chuck) * 0.08;
-    bodyGroup.rotation.y = Math.sin(chuck * 0.35) * 0.15;
-    bodyGroup.rotation.z = 0;
-    leftArm.rotation.x = -0.7 + Math.sin(chuck) * 0.22;
-    rightArm.rotation.x = -0.7 - Math.sin(chuck) * 0.22;
-    leftArm.rotation.z = 0.25;
-    rightArm.rotation.z = -0.25;
-    leftLeg.rotation.x = 0;
-    rightLeg.rotation.x = 0;
-    head.rotation.x = -0.18 + Math.sin(chuck) * 0.12;
-    head.rotation.y = Math.sin(chuck * 0.5) * 0.2;
-    return;
-  }
-
-  if (state === 'wave') {
-    const wave = elapsed * 9.5;
-    bodyGroup.position.y = Math.sin(elapsed * 3) * 0.04;
-    bodyGroup.rotation.set(0, 0, 0);
-    leftArm.rotation.x = 0.1;
-    leftArm.rotation.z = 0.15;
-    rightArm.rotation.x = -2.45;
-    rightArm.rotation.z = -0.35 + Math.sin(wave) * 0.42;
-    leftLeg.rotation.x = 0;
-    rightLeg.rotation.x = 0;
-    head.rotation.y = Math.sin(elapsed * 3.5) * 0.22;
-    head.rotation.z = 0.1;
-    return;
-  }
-
   if (state === 'idle' || state === 'phone') {
-    const phase =
-      elapsed * 2.4 +
-      (token === 'carthage' ? 0 : token === 'chechia' ? 1.1 : token === 'fennec' ? 2.2 : 3.3);
-    bodyGroup.position.y = usingPhone
-      ? Math.abs(Math.sin(elapsed * 4.2)) * 0.04
-      : Math.sin(phase) * 0.03;
+    const phase = elapsed * 2.4 + (token === 'carthage' ? 0 : token === 'chechia' ? 1.1 : token === 'fennec' ? 2.2 : 3.3);
+    bodyGroup.position.y = usingPhone ? Math.abs(Math.sin(elapsed * 4.2)) * 0.04 : Math.sin(phase) * 0.03;
     bodyGroup.rotation.x = 0;
     bodyGroup.rotation.y = 0;
     bodyGroup.rotation.z = token === 'fennec' ? Math.sin(phase * 0.7) * 0.05 : 0;

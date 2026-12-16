@@ -11,12 +11,14 @@ import {
   KeyRound,
   Languages,
   Lock,
+  Mic,
   Moon,
   Sparkles,
   Sun,
   Sunset,
   Ticket,
   Video,
+  Volume2,
   Wind,
 } from 'lucide-react';
 import { BOARD_SQUARES } from '../data/boardData';
@@ -24,10 +26,12 @@ import { getDialectForSquare } from '../data/tunisianSystems';
 import { TOKEN_META, TRANSLATIONS } from '../data/translations';
 import {
   ActiveSquareEncounter,
+  AudioManifest,
   CharacterAnimState,
   DiceSkinId,
   GraphicsQuality,
   Language,
+  NpcVoiceMode,
   Player,
   PropertyState,
   ReactionBubble,
@@ -38,6 +42,11 @@ import {
   TimeOfDayMode,
   WeatherMode,
 } from '../types/game';
+import {
+  getActiveSpeechEnvelope,
+  getAuthenticVoiceMeta,
+  getVoiceSlotId,
+} from '../utils/npcVoice';
 import { createBoard3D, Board3DController } from '../three/board3d';
 import { BOARD_TOP_Y, getCharacterSlotOffset, getSquare3DTransform } from '../three/boardLayout';
 import { CharacterRig, createCharacterRig, updateCharacterAnimation } from '../three/characters';
@@ -98,19 +107,23 @@ interface GameBoard3DProps {
   ) => void;
   activeEncounter?: ActiveSquareEncounter | null;
   encounterConfig?: SquareWorldConfig | null;
+  audioManifest?: AudioManifest;
+  npcSpeaking?: boolean;
+  npcVoiceMode?: NpcVoiceMode;
   onEncounterTapProp?: () => void;
   onEncounterAnswerRiddle?: (optionIndex: 0 | 1) => void;
   onEncounterJailLocked?: () => void;
   onEncounterPayBail?: () => void;
   onEncounterUseJailCard?: () => void;
   onEncounterClose?: () => void;
-  winnerId?: string | null;
+  onReplayNpcVoice?: () => void;
+  onToggleNpcVoiceMode?: () => void;
+  onOpenVoiceStudio?: (squareId: number) => void;
 }
 
 interface ActorRuntime {
   playerId: string;
   rig: CharacterRig;
-  rigKey: string;
   logicalSquare: number;
   visualX: number;
   visualZ: number;
@@ -122,10 +135,6 @@ interface ActorRuntime {
   stepToZ: number;
   stepProgress: number;
   isMoving: boolean;
-}
-
-function buildRigKey(p: Player): string {
-  return `${p.token}|${p.characterSkin || 'classic'}|${p.outfit || 'classic'}|${p.pet || 'none'}|${p.accessory || 'none'}|${p.color}`;
 }
 
 const _vec3Target = new THREE.Vector3();
@@ -161,13 +170,18 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
   onEnvironmentChange,
   activeEncounter = null,
   encounterConfig = null,
+  audioManifest,
+  npcSpeaking = false,
+  npcVoiceMode = 'regional',
   onEncounterTapProp,
   onEncounterAnswerRiddle,
   onEncounterJailLocked,
   onEncounterPayBail,
   onEncounterUseJailCard,
   onEncounterClose,
-  winnerId = null,
+  onReplayNpcVoice,
+  onToggleNpcVoiceMode,
+  onOpenVoiceStudio,
 }) => {
   const t = TRANSLATIONS[language];
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -201,9 +215,9 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
     onSelectSquare,
     activeEncounter,
     encounterConfig,
+    npcSpeaking,
     onEncounterTapProp,
     onEncounterJailLocked,
-    winnerId,
   });
   propsRef.current = {
     players,
@@ -222,9 +236,9 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
     onSelectSquare,
     activeEncounter,
     encounterConfig,
+    npcSpeaking,
     onEncounterTapProp,
     onEncounterJailLocked,
-    winnerId,
   };
 
   const boardCtrlRef = useRef<Board3DController | null>(null);
@@ -311,14 +325,14 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
     roomEnv.dispose();
     pmremGenerator.dispose();
 
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.2, 240);
-    camera.position.set(0, 15.8, 19.2);
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.2, 220);
+    camera.position.set(0, 13.8, 16.4);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.07;
-    controls.minDistance = 8.0;
-    controls.maxDistance = 38;
+    controls.minDistance = 7.5;
+    controls.maxDistance = 32;
     controls.minPolarAngle = 0.22;
     controls.maxPolarAngle = 1.24;
     controls.target.set(0, 0.35, 0);
@@ -341,11 +355,11 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
     sun.shadow.mapSize.width = 1024;
     sun.shadow.mapSize.height = 1024;
     sun.shadow.camera.near = 2;
-    sun.shadow.camera.far = 64;
-    sun.shadow.camera.left = -18.5;
-    sun.shadow.camera.right = 18.5;
-    sun.shadow.camera.top = 18.5;
-    sun.shadow.camera.bottom = -18.5;
+    sun.shadow.camera.far = 56;
+    sun.shadow.camera.left = -14;
+    sun.shadow.camera.right = 14;
+    sun.shadow.camera.top = 14;
+    sun.shadow.camera.bottom = -14;
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.02;
     sunLightRef.current = sun;
@@ -376,54 +390,10 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
     encounterStageRef.current = encounterStage;
     scene.add(encounterStage.root);
 
-    // Golden Victory Celebration Spotlight & Halo Rings (active on match win)
-    const victoryGroup = new THREE.Group();
-    victoryGroup.visible = false;
-    const victoryBeamGeo = new THREE.CylinderGeometry(0.65, 1.38, 7.2, 24, 1, true);
-    const victoryBeamMat = new THREE.MeshBasicMaterial({
-      color: 0xfde047,
-      transparent: true,
-      opacity: 0.24,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    const victoryBeam = new THREE.Mesh(victoryBeamGeo, victoryBeamMat);
-    victoryBeam.position.y = 3.6;
-    victoryGroup.add(victoryBeam);
-
-    const victoryRingGeo = new THREE.TorusGeometry(1.08, 0.055, 10, 40);
-    const victoryRingMat = new THREE.MeshStandardMaterial({
-      color: 0xfacc15,
-      emissive: 0xf59e0b,
-      emissiveIntensity: 1.4,
-      roughness: 0.18,
-      metalness: 0.9,
-    });
-    const victoryRingOuter = new THREE.Mesh(victoryRingGeo, victoryRingMat);
-    victoryRingOuter.rotation.x = Math.PI / 2;
-    victoryRingOuter.position.y = 0.12;
-    victoryGroup.add(victoryRingOuter);
-
-    const victoryRingHaloGeo = new THREE.TorusGeometry(0.76, 0.04, 8, 32);
-    const victoryRingHalo = new THREE.Mesh(victoryRingHaloGeo, victoryRingMat);
-    victoryRingHalo.position.y = 2.05;
-    victoryGroup.add(victoryRingHalo);
-
-    const victoryLight = new THREE.PointLight(0xfacc15, 0, 9.5, 1.5);
-    victoryLight.position.set(0, 2.4, 0);
-    victoryGroup.add(victoryLight);
-    scene.add(victoryGroup);
-    let fireworkCooldown = 0;
-
-    // Spawn 3D character rigs for each player (2-6 players)
+    // Spawn 3D character rigs for each player
     const actors = new Map<string, ActorRuntime>();
-    propsRef.current.players.forEach((p) => {
-      const rig = createCharacterRig(p.token, p.color, p.characterSkin || 'classic', {
-        outfit: p.outfit,
-        pet: p.pet,
-        accessory: p.accessory,
-      });
+    propsRef.current.players.forEach((p, idx) => {
+      const rig = createCharacterRig(p.token, p.color, p.characterSkin || 'classic');
       const tr = getSquare3DTransform(p.position);
       const sameSq = propsRef.current.players.filter((pl) => !pl.bankrupt && pl.position === p.position);
       const slot = sameSq.findIndex((pl) => pl.id === p.id);
@@ -436,7 +406,6 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
       actors.set(p.id, {
         playerId: p.id,
         rig,
-        rigKey: buildRigKey(p),
         logicalSquare: p.position,
         visualX: tr.x + off.dx,
         visualZ: tr.z + off.dz,
@@ -449,6 +418,7 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
         stepProgress: 1,
         isMoving: false,
       });
+      void idx;
     });
     actorsRef.current = actors;
 
@@ -592,7 +562,7 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
       // Update living Tunisian desert, Bedouin tents, camels, oases, carpets, boats & lanterns
       boardCtrl.updateEnvironment(elapsed, rWeather, rTime, dt, currentQuality);
 
-      // Animate all character rigs (2-6 players) & step-by-step path walking
+      // Animate all 4 character rigs & step-by-step path walking
       const nowMs = Date.now();
       currPlayers.forEach((p) => {
         const actor = actors.get(p.id);
@@ -666,45 +636,8 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
         }
 
         const isUsingPhone = p.id === currPlayer.id && (phoneOpen || musicPlaying);
-        const effectiveAnim: CharacterAnimState = propsRef.current.winnerId === p.id ? 'victory' : animState;
-        updateCharacterAnimation(actor.rig, effectiveAnim, elapsed, p.inJail && !actor.isMoving, isUsingPhone);
+        updateCharacterAnimation(actor.rig, animState, elapsed, p.inJail && !actor.isMoving, isUsingPhone);
       });
-
-      // Golden Victory Celebration 3D Spotlight & Firework Bursts
-      const activeWinnerId = propsRef.current.winnerId;
-      const winnerActor = activeWinnerId ? actors.get(activeWinnerId) : undefined;
-      if (winnerActor && !propsRef.current.activeEncounter) {
-        victoryGroup.visible = true;
-        victoryGroup.position.set(winnerActor.visualX, BOARD_TOP_Y, winnerActor.visualZ);
-        victoryBeamMat.opacity = 0.18 + Math.sin(elapsed * 4.2) * 0.07;
-        victoryRingOuter.rotation.z = elapsed * 1.4;
-        victoryRingHalo.rotation.y = elapsed * 2.2;
-        victoryRingHalo.rotation.x = Math.PI / 2 + Math.sin(elapsed * 2.0) * 0.25;
-        victoryLight.intensity = 3.2 + Math.sin(elapsed * 5.0) * 0.9;
-
-        fireworkCooldown -= dt;
-        if (fireworkCooldown <= 0) {
-          fireworkCooldown = 0.85;
-          particles.burst(
-            winnerActor.visualX,
-            BOARD_TOP_Y + 1.3,
-            winnerActor.visualZ,
-            'firework',
-            18
-          );
-          particles.burst(
-            (Math.random() - 0.5) * 4.5,
-            BOARD_TOP_Y + 2.4 + Math.random() * 1.2,
-            (Math.random() - 0.5) * 4.5,
-            'gold',
-            14
-          );
-        }
-      } else {
-        victoryGroup.visible = false;
-        victoryLight.intensity = 0;
-        fireworkCooldown = 0;
-      }
 
       // Update dynamic weather (Sahara sandstorms, rain, lightning, fog, sunbeams, night stars)
       const heroActor = actors.get(currPlayer.id);
@@ -727,14 +660,15 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
 
       // Smooth Camera Flight into 3D Square World Encounter OR Main Board View
       const currEncounter = propsRef.current.activeEncounter;
+      const speechLevel = getActiveSpeechEnvelope();
       encounterStage.update(
         dt,
         elapsed,
-        false,
+        propsRef.current.npcSpeaking || speechLevel > 0.015,
         {
           onJailLocked: () => propsRef.current.onEncounterJailLocked?.(),
         },
-        0
+        speechLevel
       );
 
       if (currEncounter) {
@@ -755,14 +689,14 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
           controls.target.y = THREE.MathUtils.damp(controls.target.y, 0.35, 5.5, dt);
           controls.target.z = THREE.MathUtils.damp(controls.target.z, 0, 5.5, dt);
           camera.position.x = THREE.MathUtils.damp(camera.position.x, 0, 5.0, dt);
-          camera.position.y = THREE.MathUtils.damp(camera.position.y, 15.8, 5.0, dt);
-          camera.position.z = THREE.MathUtils.damp(camera.position.z, 19.2, 5.0, dt);
-          if (Math.abs(camera.position.z - 19.2) < 0.35) {
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, 13.8, 5.0, dt);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, 16.4, 5.0, dt);
+          if (Math.abs(camera.position.z - 16.4) < 0.35) {
             returningFromEncounterRef.current = false;
-            controls.maxDistance = 38;
+            controls.maxDistance = 32;
           }
         } else if (!userInteractingRef.current) {
-          controls.maxDistance = 38;
+          controls.maxDistance = 32;
           if (camMode === 'follow') {
             const activeActor = actors.get(currPlayer.id);
             if (activeActor) {
@@ -816,11 +750,6 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
       boardCtrl.dispose();
       encounterStage.dispose();
       encounterStageRef.current = null;
-      victoryBeamGeo.dispose();
-      victoryBeamMat.dispose();
-      victoryRingGeo.dispose();
-      victoryRingHaloGeo.dispose();
-      victoryRingMat.dispose();
       diceCtrl.dispose();
       particles.dispose();
       weatherCtrl.dispose();
@@ -847,70 +776,25 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
     if (sun) sun.castShadow = shadowsEnabled;
   }, [graphicsQuality]);
 
-  // Sync player positions, 2-6 player roster, & equipped character customization cleanly
+  // Sync player positions & equipped character skins cleanly
   useEffect(() => {
     const scene = sceneRef.current;
-    const activeIds = new Set(players.map((p) => p.id));
-    actorsRef.current.forEach((actor, id) => {
-      if (!activeIds.has(id)) {
-        if (scene) scene.remove(actor.rig.root);
-        actorsRef.current.delete(id);
-      }
-    });
-
     players.forEach((p) => {
-      let actor = actorsRef.current.get(p.id);
-      const wantedKey = buildRigKey(p);
-      if (!actor && scene) {
-        const rig = createCharacterRig(p.token, p.color, p.characterSkin || 'classic', {
-          outfit: p.outfit,
-          pet: p.pet,
-          accessory: p.accessory,
-        });
-        const tr = getSquare3DTransform(p.position);
-        const sameSq = players.filter((pl) => !pl.bankrupt && pl.position === p.position);
-        const slot = sameSq.findIndex((pl) => pl.id === p.id);
-        const off = getCharacterSlotOffset(Math.max(0, slot), sameSq.length);
-        rig.root.position.set(tr.x + off.dx, BOARD_TOP_Y, tr.z + off.dz);
-        rig.root.rotation.y = tr.walkYaw;
-        rig.root.visible = !p.bankrupt;
-        scene.add(rig.root);
-        actor = {
-          playerId: p.id,
-          rig,
-          rigKey: wantedKey,
-          logicalSquare: p.position,
-          visualX: tr.x + off.dx,
-          visualZ: tr.z + off.dz,
-          visualYaw: tr.walkYaw,
-          stepQueue: [],
-          stepFromX: tr.x + off.dx,
-          stepFromZ: tr.z + off.dz,
-          stepToX: tr.x + off.dx,
-          stepToZ: tr.z + off.dz,
-          stepProgress: 1,
-          isMoving: false,
-        };
-        actorsRef.current.set(p.id, actor);
-      }
+      const actor = actorsRef.current.get(p.id);
       if (!actor) return;
 
-      if (scene && actor.rigKey !== wantedKey) {
+      const wantedSkin = p.characterSkin || 'classic';
+      if (scene && actor.rig.skinId !== wantedSkin) {
         const prevPos = actor.rig.root.position.clone();
         const prevRotY = actor.rig.root.rotation.y;
         const prevVis = actor.rig.root.visible;
         scene.remove(actor.rig.root);
-        const nextRig = createCharacterRig(p.token, p.color, p.characterSkin || 'classic', {
-          outfit: p.outfit,
-          pet: p.pet,
-          accessory: p.accessory,
-        });
+        const nextRig = createCharacterRig(p.token, p.color, wantedSkin);
         nextRig.root.position.copy(prevPos);
         nextRig.root.rotation.y = prevRotY;
         nextRig.root.visible = prevVis;
         scene.add(nextRig.root);
         actor.rig = nextRig;
-        actor.rigKey = wantedKey;
       }
 
       const lastQueued =
@@ -1013,6 +897,10 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
   const encounterSquare = activeEncounter ? BOARD_SQUARES[activeEncounter.squareId] : null;
   const encounterPlayer = activeEncounter
     ? players.find((p) => p.id === activeEncounter.playerId) || currentPlayer
+    : null;
+  const savedVoiceMeta = activeEncounter
+    ? audioManifest?.voices[getVoiceSlotId(activeEncounter.squareId)] ??
+      getAuthenticVoiceMeta(activeEncounter.squareId)
     : null;
   const encounterDialect = activeEncounter ? getDialectForSquare(activeEncounter.squareId) : null;
 
@@ -1156,6 +1044,17 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
                     {t.exploreModeHint}
                   </span>
                 )}
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold ${
+                    savedVoiceMeta
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'
+                      : 'bg-amber-500/15 text-amber-200 border border-amber-400/30'
+                  }`}
+                >
+                  {savedVoiceMeta
+                    ? `${t.recordedVoiceReady}${savedVoiceMeta.actorName ? ` · ${savedVoiceMeta.actorName}` : ''}`
+                    : t.subtitlesOnlyMode}
+                </span>
               </div>
               <p className="text-xs sm:text-sm font-black text-white truncate">
                 {encounterConfig.npcName[language]} ·{' '}
@@ -1179,6 +1078,50 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
                 <Languages className="w-3.5 h-3.5" />
                 <span>{t.allSubtitlesToggle}</span>
               </button>
+
+              {onToggleNpcVoiceMode && (
+                <button
+                  type="button"
+                  onClick={onToggleNpcVoiceMode}
+                  className="min-h-[36px] px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-[11px] font-bold text-slate-100"
+                >
+                  {t.speakModeHint}{' '}
+                  {npcVoiceMode === 'regional' ? t.voiceRegional : t.voiceMatchUi}
+                </button>
+              )}
+
+              {savedVoiceMeta && onReplayNpcVoice && (
+                <button
+                  type="button"
+                  onClick={onReplayNpcVoice}
+                  className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center gap-1 ${
+                    npcSpeaking
+                      ? 'bg-emerald-600 border-emerald-400 text-white'
+                      : 'bg-amber-500 border-amber-300 text-slate-950'
+                  }`}
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>{t.replayVoice}</span>
+                </button>
+              )}
+
+              {onOpenVoiceStudio && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.click();
+                    onOpenVoiceStudio(activeEncounter.squareId);
+                  }}
+                  className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center gap-1 ${
+                    savedVoiceMeta
+                      ? 'bg-slate-800 hover:bg-slate-700 border-white/15 text-slate-100'
+                      : 'bg-[#C8102E] hover:bg-[#a60d26] border-rose-300/50 text-white'
+                  }`}
+                >
+                  <Mic className="w-3.5 h-3.5" />
+                  <span>{t.recordOrUploadVoice}</span>
+                </button>
+              )}
             </div>
           </div>
 
