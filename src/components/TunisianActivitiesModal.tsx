@@ -10,12 +10,10 @@ import {
   Gem,
   HelpCircle,
   MapPin,
-  Mic,
   Shovel,
   ShoppingBag,
   Sparkles,
   Trophy,
-  Volume2,
   X,
 } from 'lucide-react';
 import {
@@ -27,12 +25,10 @@ import {
 } from '../data/tunisianSystems';
 import type {
   ActivityProgressStats,
-  AudioManifest,
   CoopMissionState,
   Language,
   TunisianActivityId,
 } from '../types/game';
-import { playNamedVoiceSlot } from '../utils/npcVoice';
 import { sound } from '../utils/sound';
 
 export interface ActivityRewardPayload {
@@ -58,11 +54,9 @@ interface TunisianActivitiesModalProps {
   playerName: string;
   stats: ActivityProgressStats;
   coopMission?: CoopMissionState;
-  audioManifest: AudioManifest;
   initialActivity?: TunisianActivityId;
   onClose: () => void;
   onClaimReward: (payload: ActivityRewardPayload) => void;
-  onOpenVoiceStudio: (slotId?: string) => void;
 }
 
 const HUB_UI: Record<
@@ -93,6 +87,7 @@ const HUB_UI: Record<
       football: 'ضربات الجزاء',
       trivia: 'مسابقة تونس',
       treasure: 'كنز قرطاج',
+      mancala: 'المنقلة التونسية',
     },
     collectPrize: 'استلام المكافأة',
     playAgain: 'لعب مجدداً',
@@ -115,6 +110,7 @@ const HUB_UI: Record<
       football: 'Tirs au But',
       trivia: 'Quiz Tunisie',
       treasure: 'Trésor Carthage',
+      mancala: 'Mancala Tunisien',
     },
     collectPrize: 'Récupérer la prime',
     playAgain: 'Rejouer',
@@ -137,6 +133,7 @@ const HUB_UI: Record<
       football: 'Penalty Kick',
       trivia: 'Tunisia Quiz',
       treasure: 'Treasure Hunt',
+      mancala: 'Tunisian Mancala',
     },
     collectPrize: 'Claim Reward',
     playAgain: 'Play Again',
@@ -158,11 +155,9 @@ export const TunisianActivitiesModal: React.FC<TunisianActivitiesModalProps> = (
   playerName,
   stats,
   coopMission,
-  audioManifest,
   initialActivity = 'camel',
   onClose,
   onClaimReward,
-  onOpenVoiceStudio,
 }) => {
   const ui = HUB_UI[language];
   const [activeTab, setActiveTab] = useState<TunisianActivityId>(initialActivity);
@@ -197,6 +192,7 @@ export const TunisianActivitiesModal: React.FC<TunisianActivitiesModalProps> = (
     football: <Trophy className="w-3.5 h-3.5" />,
     trivia: <HelpCircle className="w-3.5 h-3.5" />,
     treasure: <Shovel className="w-3.5 h-3.5" />,
+    mancala: <Flame className="w-3.5 h-3.5" />,
   };
 
   return (
@@ -287,9 +283,7 @@ export const TunisianActivitiesModal: React.FC<TunisianActivitiesModalProps> = (
               language={language}
               muted={muted}
               sfxVolume={sfxVolume}
-              audioManifest={audioManifest}
               onFinish={handleReward}
-              onOpenVoiceStudio={onOpenVoiceStudio}
             />
           )}
           {activeTab === 'drive' && (
@@ -297,9 +291,7 @@ export const TunisianActivitiesModal: React.FC<TunisianActivitiesModalProps> = (
               language={language}
               muted={muted}
               sfxVolume={sfxVolume}
-              audioManifest={audioManifest}
               onFinish={handleReward}
-              onOpenVoiceStudio={onOpenVoiceStudio}
             />
           )}
           {activeTab === 'souk' && (
@@ -307,9 +299,7 @@ export const TunisianActivitiesModal: React.FC<TunisianActivitiesModalProps> = (
               language={language}
               muted={muted}
               sfxVolume={sfxVolume}
-              audioManifest={audioManifest}
               onFinish={handleReward}
-              onOpenVoiceStudio={onOpenVoiceStudio}
             />
           )}
           {activeTab === 'fishing' && (
@@ -324,9 +314,7 @@ export const TunisianActivitiesModal: React.FC<TunisianActivitiesModalProps> = (
               language={language}
               muted={muted}
               sfxVolume={sfxVolume}
-              audioManifest={audioManifest}
               onFinish={handleReward}
-              onOpenVoiceStudio={onOpenVoiceStudio}
             />
           )}
           {activeTab === 'football' && (
@@ -350,6 +338,13 @@ export const TunisianActivitiesModal: React.FC<TunisianActivitiesModalProps> = (
               onFinish={handleReward}
             />
           )}
+          {activeTab === 'mancala' && (
+            <MancalaActivity
+              language={language}
+              muted={muted}
+              onFinish={handleReward}
+            />
+          )}
 
           {/* Tunisian Regional Dialects Quick Showcase */}
           <div className="pt-3 border-t border-slate-200 space-y-2">
@@ -358,20 +353,12 @@ export const TunisianActivitiesModal: React.FC<TunisianActivitiesModalProps> = (
                 <MapPin className="w-3.5 h-3.5 text-[#C8102E]" />
                 <span>{ui.dialectsTitle}</span>
               </h3>
-              <button
-                type="button"
-                onClick={() => onOpenVoiceStudio('square_00')}
-                className="text-xs font-bold text-[#164E9F] hover:underline inline-flex items-center gap-1"
-              >
-                <Mic className="w-3.5 h-3.5" />
-                <span>Voice Studio</span>
-              </button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
               {Object.values(TUNISIAN_DIALECTS).map((d) => (
                 <div
                   key={d.id}
-                  className="p-2.5 rounded-xl bg-white border border-slate-200 text-xs space-y-1"
+                  className="p-2.5 rounded-xl bg-white border border-slate-200 text-xs space-y-1 text-start"
                 >
                   <div className="font-extrabold text-slate-900">
                     {d.cityName[language]} · <span className="text-[#164E9F]">{d.dialectName[language]}</span>
@@ -394,10 +381,8 @@ const CamelRideActivity: React.FC<{
   language: Language;
   muted: boolean;
   sfxVolume: number;
-  audioManifest: AudioManifest;
   onFinish: (payload: ActivityRewardPayload) => void;
-  onOpenVoiceStudio: (slotId: string) => void;
-}> = ({ language, muted, sfxVolume, audioManifest, onFinish, onOpenVoiceStudio }) => {
+}> = ({ language, muted, sfxVolume, onFinish }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [running, setRunning] = useState(false);
   const [score, setScore] = useState(0);
@@ -416,7 +401,6 @@ const CamelRideActivity: React.FC<{
   });
 
   const guide = INTERACTIVE_CHARACTERS.desert;
-  const hasVoice = Boolean(audioManifest.voices[guide.voiceSlot]);
 
   const jumpCamel = useCallback(() => {
     if (!running) return;
@@ -599,26 +583,6 @@ const CamelRideActivity: React.FC<{
           </p>
           <p className="text-xs sm:text-sm font-bold text-slate-800">“{guideLine[language]}”</p>
         </div>
-        <div className="flex items-center gap-2">
-          {hasVoice && (
-            <button
-              type="button"
-              onClick={() => playNamedVoiceSlot({ slotId: guide.voiceSlot, muted, volume: sfxVolume })}
-              className="min-h-[38px] px-3 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold inline-flex items-center gap-1"
-            >
-              <Volume2 className="w-3.5 h-3.5" />
-              <span>Voice</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => onOpenVoiceStudio(guide.voiceSlot)}
-            className="min-h-[38px] px-3 rounded-xl bg-white border border-amber-300 text-xs font-bold text-slate-800 inline-flex items-center gap-1"
-          >
-            <Mic className="w-3.5 h-3.5 text-[#C8102E]" />
-            <span>Studio</span>
-          </button>
-        </div>
       </div>
 
       <div className="rounded-2xl overflow-hidden border border-slate-200 bg-amber-100">
@@ -686,10 +650,8 @@ const CityDriveActivity: React.FC<{
   language: Language;
   muted: boolean;
   sfxVolume: number;
-  audioManifest: AudioManifest;
   onFinish: (payload: ActivityRewardPayload) => void;
-  onOpenVoiceStudio: (slotId: string) => void;
-}> = ({ language, muted, sfxVolume, audioManifest, onFinish, onOpenVoiceStudio }) => {
+}> = ({ language, muted, sfxVolume, onFinish }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [running, setRunning] = useState(false);
   const [lane, setLane] = useState<0 | 1 | 2>(1);
@@ -708,7 +670,6 @@ const CityDriveActivity: React.FC<{
   stateRef.current.lane = lane;
 
   const cop = INTERACTIVE_CHARACTERS.police;
-  const hasVoice = Boolean(audioManifest.voices[cop.voiceSlot]);
 
   const startDrive = () => {
     if (!muted) sound.engineRev();
@@ -843,24 +804,6 @@ const CityDriveActivity: React.FC<{
         <span className="font-extrabold text-sky-900">
           {cop.name[language]}: “{cop.phrases[2][language]}”
         </span>
-        <div className="flex items-center gap-2">
-          {hasVoice && (
-            <button
-              type="button"
-              onClick={() => playNamedVoiceSlot({ slotId: cop.voiceSlot, muted, volume: sfxVolume })}
-              className="min-h-[36px] px-3 rounded-xl bg-[#164E9F] text-white font-bold"
-            >
-              Voice
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => onOpenVoiceStudio(cop.voiceSlot)}
-            className="min-h-[36px] px-3 rounded-xl bg-white border border-sky-300 font-bold text-slate-800"
-          >
-            Studio
-          </button>
-        </div>
       </div>
 
       <div className="rounded-2xl overflow-hidden border border-slate-200">
@@ -930,10 +873,8 @@ const SoukMarketActivity: React.FC<{
   language: Language;
   muted: boolean;
   sfxVolume: number;
-  audioManifest: AudioManifest;
   onFinish: (payload: ActivityRewardPayload) => void;
-  onOpenVoiceStudio: (slotId: string) => void;
-}> = ({ language, muted, sfxVolume, audioManifest, onFinish, onOpenVoiceStudio }) => {
+}> = ({ language, muted, sfxVolume, onFinish }) => {
   const CITIES = useMemo(
     () => [
       { id: 'tunis', name: { ar: 'سوق العطارين · تونس', fr: 'Souk Tunis', en: 'Tunis Medina' }, mult: 1.0 },
@@ -953,7 +894,6 @@ const SoukMarketActivity: React.FC<{
   const [merchantLine, setMerchantLine] = useState(() => pickCharacterLine('merchant'));
 
   const merchant = INTERACTIVE_CHARACTERS.merchant;
-  const hasVoice = Boolean(audioManifest.voices[merchant.voiceSlot]);
 
   const prices = useMemo(() => {
     const city = CITIES[cityIdx];
@@ -1015,22 +955,6 @@ const SoukMarketActivity: React.FC<{
             className="min-h-[38px] px-3 rounded-xl bg-amber-500 disabled:opacity-40 text-slate-950 text-xs font-extrabold"
           >
             {language === 'ar' ? 'ساوم -15%' : 'Bargain -15%'}
-          </button>
-          {hasVoice && (
-            <button
-              type="button"
-              onClick={() => playNamedVoiceSlot({ slotId: merchant.voiceSlot, muted, volume: sfxVolume })}
-              className="min-h-[38px] px-3 rounded-xl bg-[#164E9F] text-white text-xs font-bold"
-            >
-              Voice
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => onOpenVoiceStudio(merchant.voiceSlot)}
-            className="min-h-[38px] px-3 rounded-xl bg-white border border-amber-300 text-xs font-bold text-slate-800"
-          >
-            Studio
           </button>
         </div>
       </div>
@@ -1223,10 +1147,8 @@ const TunisianCafeActivity: React.FC<{
   language: Language;
   muted: boolean;
   sfxVolume: number;
-  audioManifest: AudioManifest;
   onFinish: (payload: ActivityRewardPayload) => void;
-  onOpenVoiceStudio: (slotId: string) => void;
-}> = ({ language, muted, sfxVolume, audioManifest, onFinish, onOpenVoiceStudio }) => {
+}> = ({ language, muted, sfxVolume, onFinish }) => {
   const MENU = useMemo(
     () => [
       { id: 'coffee', label: { ar: 'قهوة عربي', fr: 'Café Arabe', en: 'Arabic Coffee' }, icon: '☕' },
@@ -1243,7 +1165,6 @@ const TunisianCafeActivity: React.FC<{
   const [claimed, setClaimed] = useState(false);
 
   const chef = INTERACTIVE_CHARACTERS.cafe;
-  const hasVoice = Boolean(audioManifest.voices[chef.voiceSlot]);
 
   const serveItem = (id: string) => {
     if (orderIdx >= 6) return;
@@ -1266,24 +1187,6 @@ const TunisianCafeActivity: React.FC<{
         <div>
           <p className="text-xs font-extrabold text-sky-900">{chef.name[language]}</p>
           <p className="text-sm font-bold text-slate-900">“{chef.phrases[0][language]}”</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {hasVoice && (
-            <button
-              type="button"
-              onClick={() => playNamedVoiceSlot({ slotId: chef.voiceSlot, muted, volume: sfxVolume })}
-              className="min-h-[36px] px-3 rounded-xl bg-[#164E9F] text-white text-xs font-bold"
-            >
-              Voice
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => onOpenVoiceStudio(chef.voiceSlot)}
-            className="min-h-[36px] px-3 rounded-xl bg-white border border-sky-300 text-xs font-bold text-slate-800"
-          >
-            Studio
-          </button>
         </div>
       </div>
 
@@ -1683,6 +1586,308 @@ const TreasureHuntActivity: React.FC<{
           )}
         </div>
       )}
+    </div>
+  );
+};
+
+/* ---------- 9. TRADITIONAL TUNISIAN MANCALA (المنقلة التونسية) ---------- */
+function sowMancalaMove(
+  board: number[],
+  pitIdx: number,
+  side: 'player' | 'ai'
+): { nextBoard: number[]; nextTurn: 'player' | 'ai'; extraTurn: boolean; captured: number; gameOver: boolean } {
+  const next = [...board];
+  let seeds = next[pitIdx];
+  next[pitIdx] = 0;
+
+  const ownStore = side === 'player' ? 6 : 13;
+  const oppStore = side === 'player' ? 13 : 6;
+  let pos = pitIdx;
+
+  while (seeds > 0) {
+    pos = (pos + 1) % 14;
+    if (pos === oppStore) continue;
+    next[pos] += 1;
+    seeds -= 1;
+  }
+
+  const extraTurn = pos === ownStore;
+  let captured = 0;
+
+  if (!extraTurn && next[pos] === 1) {
+    const isOwnPit = side === 'player' ? pos >= 0 && pos <= 5 : pos >= 7 && pos <= 12;
+    const oppPit = 12 - pos;
+    if (isOwnPit && next[oppPit] > 0) {
+      captured = next[oppPit] + next[pos];
+      next[ownStore] += captured;
+      next[pos] = 0;
+      next[oppPit] = 0;
+    }
+  }
+
+  const playerEmpty = next.slice(0, 6).every((s) => s === 0);
+  const aiEmpty = next.slice(7, 13).every((s) => s === 0);
+  let gameOver = false;
+
+  if (playerEmpty || aiEmpty) {
+    gameOver = true;
+    for (let i = 0; i <= 5; i += 1) {
+      next[6] += next[i];
+      next[i] = 0;
+    }
+    for (let i = 7; i <= 12; i += 1) {
+      next[13] += next[i];
+      next[i] = 0;
+    }
+  }
+
+  const nextTurn: 'player' | 'ai' = extraTurn ? side : side === 'player' ? 'ai' : 'player';
+  return { nextBoard: next, nextTurn, extraTurn, captured, gameOver };
+}
+
+const INITIAL_MANCALA = () => [4, 4, 4, 4, 4, 4, 0, 4, 4, 4, 4, 4, 4, 0];
+
+const MancalaActivity: React.FC<{
+  language: Language;
+  muted: boolean;
+  onFinish: (payload: ActivityRewardPayload) => void;
+}> = ({ language, muted, onFinish }) => {
+  const [board, setBoard] = useState<number[]>(INITIAL_MANCALA);
+  const [turn, setTurn] = useState<'player' | 'ai'>('player');
+  const [gameOver, setGameOver] = useState(false);
+  const [claimed, setClaimed] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string>(
+    language === 'ar'
+      ? 'دورك! اختر حفرة من الصف السفلي'
+      : language === 'fr'
+      ? 'À vous ! Choisissez un trou de votre rangée'
+      : 'Your turn! Pick a pit from the bottom row'
+  );
+
+  const playerScore = board[6];
+  const aiScore = board[13];
+
+  const handlePlayerMove = (pitIdx: number) => {
+    if (gameOver || turn !== 'player' || board[pitIdx] <= 0) return;
+    if (!muted) sound.click();
+    const res = sowMancalaMove(board, pitIdx, 'player');
+    setBoard(res.nextBoard);
+    if (res.captured > 0 && !muted) sound.coin();
+    if (res.gameOver) {
+      setGameOver(true);
+      const won = res.nextBoard[6] >= res.nextBoard[13];
+      setStatusMsg(
+        won
+          ? language === 'ar'
+            ? `فزت بالمنقلة (${res.nextBoard[6]} - ${res.nextBoard[13]})!`
+            : `You won Mancala (${res.nextBoard[6]} - ${res.nextBoard[13]})!`
+          : language === 'ar'
+          ? `انتهت اللعبة (${res.nextBoard[6]} - ${res.nextBoard[13]})`
+          : `Match finished (${res.nextBoard[6]} - ${res.nextBoard[13]})`
+      );
+      return;
+    }
+    setTurn(res.nextTurn);
+    if (res.extraTurn) {
+      setStatusMsg(
+        language === 'ar'
+          ? 'حصلت على رمية إضافية!'
+          : language === 'fr'
+          ? 'Rejouez ! Dernière graine dans votre grenier !'
+          : 'Extra turn! Last seed landed in your store!'
+      );
+    } else {
+      setStatusMsg(
+        language === 'ar'
+          ? 'دور منافس المقهى التونسي...'
+          : language === 'fr'
+          ? 'Tour de l’adversaire tunisien...'
+          : 'Café challenger is thinking...'
+      );
+    }
+  };
+
+  useEffect(() => {
+    if (gameOver || turn !== 'ai') return;
+    const timer = window.setTimeout(() => {
+      const validPits = [7, 8, 9, 10, 11, 12].filter((idx) => board[idx] > 0);
+      if (validPits.length === 0) return;
+      // Pick best move: prioritize extra turn or capture
+      let chosen = validPits[0];
+      let bestScore = -1;
+      for (const idx of validPits) {
+        const sim = sowMancalaMove(board, idx, 'ai');
+        const gain = (sim.extraTurn ? 8 : 0) + sim.captured * 3 + (sim.nextBoard[13] - board[13]);
+        if (gain > bestScore) {
+          bestScore = gain;
+          chosen = idx;
+        }
+      }
+      const res = sowMancalaMove(board, chosen, 'ai');
+      if (!muted) sound.click();
+      setBoard(res.nextBoard);
+      if (res.gameOver) {
+        setGameOver(true);
+        const won = res.nextBoard[6] >= res.nextBoard[13];
+        setStatusMsg(
+          won
+            ? language === 'ar'
+              ? `فزت بالمنقلة (${res.nextBoard[6]} - ${res.nextBoard[13]})!`
+              : `You won Mancala (${res.nextBoard[6]} - ${res.nextBoard[13]})!`
+            : language === 'ar'
+            ? `انتهت اللعبة (${res.nextBoard[6]} - ${res.nextBoard[13]})`
+            : `Match finished (${res.nextBoard[6]} - ${res.nextBoard[13]})`
+        );
+        return;
+      }
+      setTurn(res.nextTurn);
+      if (res.nextTurn === 'player') {
+        setStatusMsg(
+          language === 'ar'
+            ? 'دورك الآن!'
+            : language === 'fr'
+            ? 'À vous de jouer !'
+            : 'Your turn!'
+        );
+      }
+    }, 550);
+    return () => window.clearTimeout(timer);
+  }, [board, gameOver, language, muted, turn]);
+
+  const resetMancala = () => {
+    setBoard(INITIAL_MANCALA());
+    setTurn('player');
+    setGameOver(false);
+    setClaimed(false);
+    setStatusMsg(
+      language === 'ar'
+        ? 'دورك! اختر حفرة من الصف السفلي'
+        : language === 'fr'
+        ? 'À vous ! Choisissez un trou de votre rangée'
+        : 'Your turn! Pick a pit from the bottom row'
+    );
+  };
+
+  const didWin = playerScore >= aiScore;
+  const tndGain = gameOver ? (didWin ? 140 : 45) : Math.max(30, playerScore * 4);
+  const coinsGain = gameOver ? (didWin ? 85 : 30) : 25;
+
+  return (
+    <div className="space-y-4">
+      <div className="p-3.5 rounded-2xl bg-amber-950 text-amber-50 border border-amber-700/60 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-xs font-extrabold text-amber-300">
+            {language === 'ar'
+              ? 'المنقلة التونسية الأصيلة'
+              : language === 'fr'
+              ? 'Mancala Traditionnel Tunisien'
+              : 'Traditional Tunisian Mancala'}
+          </p>
+          <p className="text-xs sm:text-sm font-bold">{statusMsg}</p>
+        </div>
+        <div className="flex items-center gap-3 text-xs font-extrabold tabular-nums">
+          <span className="px-2.5 py-1 rounded-lg bg-emerald-700/80 text-white">
+            {language === 'ar' ? 'أنت' : 'You'}: {playerScore}
+          </span>
+          <span className="px-2.5 py-1 rounded-lg bg-rose-700/80 text-white">
+            {language === 'ar' ? 'المنافس' : 'AI'}: {aiScore}
+          </span>
+        </div>
+      </div>
+
+      {/* Carved Olive-Wood Mancala Board */}
+      <div className="p-3 sm:p-4 rounded-3xl bg-gradient-to-b from-[#78350F] to-[#451A03] border-4 border-[#B45309] shadow-xl">
+        <div className="grid grid-cols-8 gap-1.5 sm:gap-2 items-stretch">
+          {/* Opponent Store (index 13) */}
+          <div className="row-span-2 rounded-2xl bg-[#271104] border border-amber-500/30 flex flex-col items-center justify-center p-2 text-amber-200">
+            <span className="text-[10px] font-bold uppercase opacity-75">AI</span>
+            <span className="text-xl sm:text-2xl font-black tabular-nums">{aiScore}</span>
+          </div>
+
+          {/* Top Row: Opponent pits 12 -> 7 */}
+          {[12, 11, 10, 9, 8, 7].map((pitIdx) => (
+            <div
+              key={pitIdx}
+              className="min-h-[60px] rounded-2xl bg-[#291306] border border-amber-700/40 flex flex-col items-center justify-center text-amber-100"
+            >
+              <span className="text-base sm:text-lg font-black tabular-nums">{board[pitIdx]}</span>
+              <div className="flex flex-wrap justify-center gap-0.5 max-w-[36px] mt-0.5">
+                {Array.from({ length: Math.min(board[pitIdx], 6) }).map((_, si) => (
+                  <span key={si} className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                ))}
+              </div>
+            </div>
+          ))}
+
+          {/* Player Store (index 6) */}
+          <div className="row-span-2 rounded-2xl bg-[#1C2A1A] border border-emerald-400/40 flex flex-col items-center justify-center p-2 text-emerald-200">
+            <span className="text-[10px] font-bold uppercase opacity-80">
+              {language === 'ar' ? 'لك' : 'You'}
+            </span>
+            <span className="text-xl sm:text-2xl font-black tabular-nums">{playerScore}</span>
+          </div>
+
+          {/* Bottom Row: Player pits 0 -> 5 */}
+          {[0, 1, 2, 3, 4, 5].map((pitIdx) => {
+            const clickable = !gameOver && turn === 'player' && board[pitIdx] > 0;
+            return (
+              <button
+                key={pitIdx}
+                type="button"
+                disabled={!clickable}
+                onClick={() => handlePlayerMove(pitIdx)}
+                className={`min-h-[64px] rounded-2xl border flex flex-col items-center justify-center transition-all ${
+                  clickable
+                    ? 'bg-[#3F1D0B] hover:bg-[#5C2B10] border-amber-400 text-amber-100 active:scale-95 cursor-pointer shadow'
+                    : 'bg-[#291306] border-amber-800/40 text-amber-300/50 cursor-default'
+                }`}
+              >
+                <span className="text-base sm:text-lg font-black tabular-nums">{board[pitIdx]}</span>
+                <div className="flex flex-wrap justify-center gap-0.5 max-w-[36px] mt-0.5">
+                  {Array.from({ length: Math.min(board[pitIdx], 6) }).map((_, si) => (
+                    <span key={si} className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  ))}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={resetMancala}
+          className="min-h-[44px] px-4 rounded-xl bg-slate-200 text-slate-900 text-xs font-extrabold"
+        >
+          {language === 'ar' ? 'مباراة منقلة جديدة' : 'New Mancala Game'}
+        </button>
+
+        {gameOver && !claimed && (
+          <button
+            type="button"
+            onClick={() => {
+              setClaimed(true);
+              onFinish({
+                activityId: 'mancala',
+                tndEarned: tndGain,
+                coinsEarned: coinsGain,
+                diamondsEarned: didWin ? 1 : 0,
+                summary:
+                  language === 'ar'
+                    ? `المنقلة التونسية (${playerScore}-${aiScore})`
+                    : `Tunisian Mancala (${playerScore}-${aiScore})`,
+              });
+            }}
+            className="min-h-[44px] px-4 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5"
+          >
+            <Gem className="w-4 h-4 text-sky-200" />
+            <span>
+              +{tndGain} TND · +{coinsGain} Coins{didWin ? ' · +1 💎' : ''}
+            </span>
+          </button>
+        )}
+      </div>
     </div>
   );
 };

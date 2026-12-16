@@ -11,8 +11,7 @@ import { INTERACTIVE_CHARACTERS } from '../data/tunisianSystems';
 import type { Language, TunisianRandomEvent } from '../types/game';
 import {
   getActiveSpeechEnvelope,
-  hasAuthenticVoiceRecording,
-  playNamedVoiceSlot,
+  speakTunisianDialog,
   stopNpcSpeech,
 } from '../utils/npcVoice';
 import { sound } from '../utils/sound';
@@ -28,8 +27,7 @@ const UI_COPY: Record<
   Language,
   {
     badge: string;
-    recordedVoice: string;
-    subtitlesOnly: string;
+    botVoiceTag: string;
     playVoice: string;
     claimContinue: string;
     correctAnswer: string;
@@ -39,9 +37,8 @@ const UI_COPY: Record<
 > = {
   ar: {
     badge: 'حدث تونسي عشوائي',
-    recordedVoice: 'صوت بشري مسجّل',
-    subtitlesOnly: 'ترجمة نصية',
-    playVoice: 'استمع للشخصية',
+    botVoiceTag: 'قرطاج بوت التونسي يعلّق مباشرة',
+    playVoice: 'اسمع التعليق',
     claimContinue: 'متابعة اللعبة',
     correctAnswer: 'إجابة صحيحة! ربحت المكافأة الكاملة!',
     wrongAnswer: 'حاول مرة أخرى في التحدي الجاي!',
@@ -49,9 +46,8 @@ const UI_COPY: Record<
   },
   fr: {
     badge: 'Événement Tunisien Aléatoire',
-    recordedVoice: 'Voix humaine enregistrée',
-    subtitlesOnly: 'Sous-titres uniquement',
-    playVoice: 'Écouter le personnage',
+    botVoiceTag: 'Commentaire en direct de Carthage-Bot',
+    playVoice: 'Écouter',
     claimContinue: 'Continuer',
     correctAnswer: 'Bonne réponse ! Prime complète débloquée !',
     wrongAnswer: 'Raté cette fois, le prochain défi est pour toi !',
@@ -59,9 +55,8 @@ const UI_COPY: Record<
   },
   en: {
     badge: 'Tunisian Random Event',
-    recordedVoice: 'Recorded human voice',
-    subtitlesOnly: 'Subtitles only',
-    playVoice: 'Listen to Character',
+    botVoiceTag: 'Live Carthage-Bot commentary',
+    playVoice: 'Hear Line',
     claimContinue: 'Continue',
     correctAnswer: 'Spot on! Full bonus unlocked!',
     wrongAnswer: 'Nice try — better luck on the next contest!',
@@ -94,15 +89,13 @@ export const TunisianEventModal: React.FC<TunisianEventModalProps> = ({
       else sound.oudFlourish();
     }
 
-    playNamedVoiceSlot({
-      slotId: event.voiceSlot,
+    speakTunisianDialog({
+      text: event.characterLine[language],
+      lang: language,
+      emotion: event.kind === 'police_chase' ? 'shouting' : 'laughing',
       muted,
       onStart: () => setSpeaking(true),
       onEnd: () => {
-        setSpeaking(false);
-        setMouthOpen(0);
-      },
-      onSubtitlesOnly: () => {
         setSpeaking(false);
         setMouthOpen(0);
       },
@@ -113,7 +106,7 @@ export const TunisianEventModal: React.FC<TunisianEventModalProps> = ({
       setSpeaking(false);
       setMouthOpen(0);
     };
-  }, [event, muted]);
+  }, [event, language, muted]);
 
   useEffect(() => {
     if (!speaking) return;
@@ -130,7 +123,6 @@ export const TunisianEventModal: React.FC<TunisianEventModalProps> = ({
 
   const ui = UI_COPY[language];
   const char = INTERACTIVE_CHARACTERS[event.characterId];
-  const hasVoice = hasAuthenticVoiceRecording(event.voiceSlot);
   const contestSolved = event.isContest && pickedIndex !== null;
   const contestWon = event.isContest && pickedIndex === event.contestCorrectIndex;
 
@@ -160,7 +152,6 @@ export const TunisianEventModal: React.FC<TunisianEventModalProps> = ({
       className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 sm:p-4"
     >
       <div className="w-full max-w-lg rounded-3xl bg-[#FFFDF9] border-2 border-[#C58B2A] shadow-2xl overflow-hidden">
-        {/* Header */}
         <div
           className="px-4 sm:px-5 py-3.5 text-white flex items-center justify-between gap-2"
           style={{ backgroundColor: char.accentColor }}
@@ -193,7 +184,6 @@ export const TunisianEventModal: React.FC<TunisianEventModalProps> = ({
         </div>
 
         <div className="p-4 sm:p-5 space-y-3.5">
-          {/* Character Portrait + Audio-Synced Mouth */}
           <div className="flex items-start gap-3 p-3 rounded-2xl bg-[#FAF7F0] border border-amber-200/80">
             <div
               className="w-12 h-12 rounded-2xl flex items-center justify-center text-white font-black text-lg shrink-0 relative"
@@ -211,42 +201,38 @@ export const TunisianEventModal: React.FC<TunisianEventModalProps> = ({
                   {char.name[language]} ·{' '}
                   <span className="font-bold text-slate-500">{char.role[language]}</span>
                 </p>
-                {hasVoice && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      playNamedVoiceSlot({
-                        slotId: event.voiceSlot,
-                        muted,
-                        onStart: () => setSpeaking(true),
-                        onEnd: () => {
-                          setSpeaking(false);
-                          setMouthOpen(0);
-                        },
-                      })
-                    }
-                    className="min-h-[34px] px-2.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
-                  >
-                    <Volume2 className="w-3.5 h-3.5 text-amber-300" />
-                    <span>{ui.playVoice}</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    speakTunisianDialog({
+                      text: event.characterLine[language],
+                      lang: language,
+                      emotion: 'laughing',
+                      muted,
+                      onStart: () => setSpeaking(true),
+                      onEnd: () => {
+                        setSpeaking(false);
+                        setMouthOpen(0);
+                      },
+                    })
+                  }
+                  className="min-h-[34px] px-2.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                >
+                  <Volume2 className="w-3.5 h-3.5 text-amber-300" />
+                  <span>{ui.playVoice}</span>
+                </button>
               </div>
               <p className="text-xs sm:text-sm font-extrabold text-[#0F172A] mt-1 leading-relaxed">
                 “{event.characterLine[language]}”
               </p>
-              <p className="text-[11px] font-semibold text-slate-500 mt-1">
-                {hasVoice ? ui.recordedVoice : ui.subtitlesOnly}
-              </p>
+              <p className="text-[11px] font-semibold text-slate-500 mt-1">{ui.botVoiceTag}</p>
             </div>
           </div>
 
-          {/* Description */}
           <p className="text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed">
             {event.description[language]}
           </p>
 
-          {/* Optional Mini Contest */}
           {event.isContest && event.contestPrompt && event.contestOptions && (
             <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
               <p className="text-xs sm:text-sm font-black text-slate-900">
@@ -293,7 +279,6 @@ export const TunisianEventModal: React.FC<TunisianEventModalProps> = ({
             </div>
           )}
 
-          {/* Impact Summary */}
           {(!event.isContest || contestSolved) && (
             <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-slate-900 text-white">
               <div className="flex items-center gap-3 text-xs sm:text-sm font-black tabular-nums">

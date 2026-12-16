@@ -1,10 +1,14 @@
 import {
+  AccessoryId,
   AchievementId,
   CharacterSkinId,
   DiceSkinId,
   LocalizedText,
   MissionId,
   MysteryBoxTier,
+  OutfitStyleId,
+  PetCompanionId,
+  WeeklyMissionId,
   WheelSliceConfig,
 } from '../types/game';
 
@@ -128,6 +132,123 @@ export const DICE_SKINS: SkinCatalogItem<DiceSkinId>[] = [
   },
 ];
 
+export const OUTFIT_ITEMS: SkinCatalogItem<OutfitStyleId>[] = [
+  {
+    id: 'classic',
+    name: { en: 'Classic Attire', fr: 'Tenue Classique', ar: 'اللباس الكلاسيكي' },
+    description: { en: 'Default hero clothing.', fr: 'Tenue d’origine.', ar: 'الزي الافتراضي للشخصية.' },
+    costCoins: 0,
+    costDiamonds: 0,
+    swatchA: '#D97706',
+    swatchB: '#164E9F',
+  },
+  {
+    id: 'jebba',
+    name: { en: 'Royal Tunisian Jebba', fr: 'Jebba Tunisienne Royale', ar: 'الجبة التونسية المطرزة' },
+    description: { en: 'Ceremonial embroidered Medina robe & cape.', fr: 'Jebba brodée traditionnelle de fête.', ar: 'جبة تقليدية مطرزة بخيوط ذهبية.' },
+    costCoins: 350,
+    costDiamonds: 0,
+    swatchA: '#B45309',
+    swatchB: '#FDE047',
+  },
+  {
+    id: 'chechia_suit',
+    name: { en: 'El Medina Bey Suit', fr: 'Costume Bey de la Médina', ar: 'بدلة باي المدينة' },
+    description: { en: 'Crimson vest and heritage gold sash.', fr: 'Gilet grenat et ceinture dorée.', ar: 'صدرية قرمزية وحزام ذهبي.' },
+    costCoins: 0,
+    costDiamonds: 14,
+    swatchA: '#991B1B',
+    swatchB: '#FACC15',
+  },
+  {
+    id: 'modern',
+    name: { en: 'La Marsa Coastal Chic', fr: 'Chic Côtier La Marsa', ar: 'أناقة المرسى العصرية' },
+    description: { en: 'Crisp Sidi Bou azure jacket.', fr: 'Veste azur de Sidi Bou Saïd.', ar: 'سترة حديثة بألوان سيدي بوسعيد.' },
+    costCoins: 480,
+    costDiamonds: 0,
+    swatchA: '#0284C7',
+    swatchB: '#F8FAFC',
+  },
+];
+
+export const PET_ITEMS: SkinCatalogItem<PetCompanionId>[] = [
+  {
+    id: 'none',
+    name: { en: 'No Companion', fr: 'Aucun Compagnon', ar: 'بدون مرافق' },
+    description: { en: 'Travel solo on the board.', fr: 'Voyager seul sur le plateau.', ar: 'التنقل منفرداً على الخريطة.' },
+    costCoins: 0,
+    costDiamonds: 0,
+    swatchA: '#94A3B8',
+    swatchB: '#475569',
+  },
+  {
+    id: 'fennec_pet',
+    name: { en: 'Sahara Fennec Pup', fr: 'Bébé Fennec du Sahara', ar: 'فنك الصحراء الأليف' },
+    description: { en: 'Bouncy desert fox companion beside you in 3D.', fr: 'Petit renard des sables animé en 3D.', ar: 'رفيق صحراوي لطيف يتحرك بجانبك.' },
+    costCoins: 420,
+    costDiamonds: 0,
+    swatchA: '#F59E0B',
+    swatchB: '#FEF3C7',
+  },
+  {
+    id: 'falcon_pet',
+    name: { en: 'Carthage Golden Falcon', fr: 'Faucon Doré de Carthage', ar: 'صقر قرطاج الذهبي' },
+    description: { en: 'Perched noble falcon cheering your rolls.', fr: 'Faucon noble perché à vos côtés.', ar: 'صقر نبيل يرافقك في كل جولة.' },
+    costCoins: 0,
+    costDiamonds: 18,
+    swatchA: '#78350F',
+    swatchB: '#FDE68A',
+  },
+  {
+    id: 'camel_pet',
+    name: { en: 'Mini Oasis Dromedary', fr: 'Mini Dromadaire d’Oasis', ar: 'جمل الواحة الصغير' },
+    description: { en: 'Cheerful Tozeur camel companion.', fr: 'Compagnon chameau de Tozeur.', ar: 'جمل صغير مرح من واحات توزر.' },
+    costCoins: 650,
+    costDiamonds: 10,
+    swatchA: '#D97706',
+    swatchB: '#B45309',
+  },
+];
+
+export const ACCESSORY_ITEMS: SkinCatalogItem<AccessoryId>[] = [
+  {
+    id: 'none',
+    name: { en: 'None', fr: 'Aucun', ar: 'بدون إكسسوار' },
+    description: { en: 'Clean look.', fr: 'Style épuré.', ar: 'مظهر بسيط.' },
+    costCoins: 0,
+    costDiamonds: 0,
+    swatchA: '#CBD5E1',
+    swatchB: '#64748B',
+  },
+  {
+    id: 'sunglasses',
+    name: { en: 'Djerba Sun Shades', fr: 'Lunettes Soleil Djerba', ar: 'نظارات شمس جربة' },
+    description: { en: 'Cool dark Riviera sunglasses in 3D.', fr: 'Lunettes de soleil stylées en 3D.', ar: 'نظارات شمسية أنيقة ثلاثية الأبعاد.' },
+    costCoins: 240,
+    costDiamonds: 0,
+    swatchA: '#0F172A',
+    swatchB: '#38BDF8',
+  },
+  {
+    id: 'lantern',
+    name: { en: 'Ramadan Glowing Lantern', fr: 'Lanterne Lumineuse', ar: 'فانوس السهرية المضيء' },
+    description: { en: 'Warm golden handheld lantern.', fr: 'Lanterne dorée portée à la main.', ar: 'فانوس ذهبي متوهج في يدك.' },
+    costCoins: 0,
+    costDiamonds: 12,
+    swatchA: '#FEF08A',
+    swatchB: '#F59E0B',
+  },
+  {
+    id: 'chechia',
+    name: { en: 'Festive Red Chechia', fr: 'Chéchia Rouge Festive', ar: 'شاشية حمراء تقليدية' },
+    description: { en: 'Signature Tunisian crimson chechia.', fr: 'Chéchia tunisienne rouge écarlate.', ar: 'الشاشية التونسية الحمراء الأصيلة.' },
+    costCoins: 300,
+    costDiamonds: 0,
+    swatchA: '#C8102E',
+    swatchB: '#991B1B',
+  },
+];
+
 export const DAILY_LOGIN_REWARDS: Array<{ day: number; coins: number; diamonds: number }> = [
   { day: 1, coins: 120, diamonds: 2 },
   { day: 2, coins: 180, diamonds: 3 },
@@ -162,6 +283,29 @@ export const MISSION_LABELS: Record<MissionId, LocalizedText> = {
   collect_rent_2: { en: 'Collect rent twice', fr: 'Encaisser 2 loyers', ar: 'اجمع الإيجار مرتين' },
   roll_doubles_1: { en: 'Roll doubles once', fr: 'Faire un double aux dés', ar: 'احصل على رقمين متشابهين' },
   finish_match_1: { en: 'Complete 1 match', fr: 'Terminer 1 partie', ar: 'أكمل مباراة واحدة' },
+};
+
+export const WEEKLY_MISSION_LABELS: Record<WeeklyMissionId, LocalizedText> = {
+  weekly_matches_3: {
+    en: 'Play 3 full matches this week',
+    fr: 'Jouer 3 parties complètes cette semaine',
+    ar: 'العب 3 مباريات كاملة هذا الأسبوع',
+  },
+  weekly_wins_2: {
+    en: 'Win 2 matches or tournaments',
+    fr: 'Gagner 2 parties ou tournois',
+    ar: 'اربح مباراتين أو بطولة هذا الأسبوع',
+  },
+  weekly_minigames_4: {
+    en: 'Complete 4 Tunisian mini-games',
+    fr: 'Compléter 4 mini-jeux tunisiens',
+    ar: 'أكمل 4 ألعاب مصغرة تونسية',
+  },
+  weekly_businesses_2: {
+    en: 'Open 2 Tunisian property businesses',
+    fr: 'Ouvrir 2 commerces tunisiens sur vos terrains',
+    ar: 'افتح مشروعين تجاريين على عقاراتك',
+  },
 };
 
 export const ACHIEVEMENT_META: Record<

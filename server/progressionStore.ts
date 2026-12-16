@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  AccessoryId,
   AchievementId,
   AchievementState,
   CharacterSkinId,
@@ -11,8 +12,12 @@ import {
   MissionId,
   MysteryBoxReward,
   MysteryBoxTier,
+  OutfitStyleId,
+  PetCompanionId,
   PlayerProgression,
   TokenId,
+  WeeklyMissionId,
+  WeeklyMissionProgress,
   WheelSpinResult,
 } from '../src/types/game.ts';
 import {
@@ -50,7 +55,18 @@ const VALID_DICE_SKINS: ReadonlySet<DiceSkinId> = new Set([
   'emerald_oasis',
 ]);
 
-const VALID_TOKENS: ReadonlySet<TokenId> = new Set(['carthage', 'chechia', 'fennec', 'falcon']);
+const VALID_TOKENS: ReadonlySet<TokenId> = new Set([
+  'carthage',
+  'chechia',
+  'fennec',
+  'falcon',
+  'nomad',
+  'artist',
+]);
+
+const VALID_OUTFITS: ReadonlySet<OutfitStyleId> = new Set(['classic', 'jebba', 'chechia_suit', 'modern']);
+const VALID_PETS: ReadonlySet<PetCompanionId> = new Set(['none', 'fennec_pet', 'falcon_pet', 'camel_pet']);
+const VALID_ACCESSORIES: ReadonlySet<AccessoryId> = new Set(['none', 'sunglasses', 'lantern', 'chechia']);
 
 function getUtcDateKey(ts = Date.now()): string {
   return new Date(ts).toISOString().slice(0, 10);
@@ -82,6 +98,15 @@ function createDailyMissions(): DailyMissionProgress[] {
     { id: 'collect_rent_2', progress: 0, target: 2, completed: false, claimed: false, rewardCoins: 150, rewardDiamonds: 3 },
     { id: 'roll_doubles_1', progress: 0, target: 1, completed: false, claimed: false, rewardCoins: 130, rewardDiamonds: 2 },
     { id: 'finish_match_1', progress: 0, target: 1, completed: false, claimed: false, rewardCoins: 280, rewardDiamonds: 6 },
+  ];
+}
+
+function createWeeklyMissions(): WeeklyMissionProgress[] {
+  return [
+    { id: 'weekly_matches_3', progress: 0, target: 3, completed: false, claimed: false, rewardCoins: 550, rewardDiamonds: 12 },
+    { id: 'weekly_wins_2', progress: 0, target: 2, completed: false, claimed: false, rewardCoins: 750, rewardDiamonds: 18 },
+    { id: 'weekly_minigames_4', progress: 0, target: 4, completed: false, claimed: false, rewardCoins: 420, rewardDiamonds: 9 },
+    { id: 'weekly_businesses_2', progress: 0, target: 2, completed: false, claimed: false, rewardCoins: 480, rewardDiamonds: 10 },
   ];
 }
 
@@ -177,6 +202,36 @@ export class ProgressionStore {
       changed = true;
     }
 
+    if (prog.weeklyMissionsWeek !== weekId || !Array.isArray(prog.weeklyMissions) || prog.weeklyMissions.length === 0) {
+      prog.weeklyMissionsWeek = weekId;
+      prog.weeklyMissions = createWeeklyMissions();
+      changed = true;
+    }
+
+    if (!Array.isArray(prog.unlockedOutfits)) {
+      prog.unlockedOutfits = ['classic'];
+      prog.equippedOutfit = 'classic';
+      changed = true;
+    }
+    if (!Array.isArray(prog.unlockedPets)) {
+      prog.unlockedPets = ['none'];
+      prog.equippedPet = 'none';
+      changed = true;
+    }
+    if (!Array.isArray(prog.unlockedAccessories)) {
+      prog.unlockedAccessories = ['none'];
+      prog.equippedAccessory = 'none';
+      changed = true;
+    }
+    if (typeof prog.tournamentsWon !== 'number') {
+      prog.tournamentsWon = 0;
+      changed = true;
+    }
+    if (typeof prog.duelWins !== 'number') {
+      prog.duelWins = 0;
+      changed = true;
+    }
+
     if (prog.tournamentWeekId !== weekId) {
       prog.tournamentWeekId = weekId;
       prog.tournamentPoints = 0;
@@ -256,13 +311,23 @@ export class ProgressionStore {
       lastWheelSpinAt: 0,
       missionsDate: today,
       missions: createDailyMissions(),
+      weeklyMissionsWeek: getIsoWeekKey(),
+      weeklyMissions: createWeeklyMissions(),
       achievements: createAchievements(),
       unlockedCharacterSkins: ['classic'],
       unlockedDiceSkins: ['ivory'],
+      unlockedOutfits: ['classic'],
+      unlockedPets: ['none'],
+      unlockedAccessories: ['none'],
       equippedCharacterSkin: 'classic',
       equippedDiceSkin: 'ivory',
+      equippedOutfit: 'classic',
+      equippedPet: 'none',
+      equippedAccessory: 'none',
       tournamentWeekId: getIsoWeekKey(),
       tournamentPoints: 0,
+      tournamentsWon: 0,
+      duelWins: 0,
       seasonalEvent: {
         seasonId: SEASON_ID,
         points: 0,
@@ -298,6 +363,9 @@ export class ProgressionStore {
       token?: TokenId;
       equippedCharacterSkin?: CharacterSkinId;
       equippedDiceSkin?: DiceSkinId;
+      equippedOutfit?: OutfitStyleId;
+      equippedPet?: PetCompanionId;
+      equippedAccessory?: AccessoryId;
     }
   ): { ok: boolean; status: number; progression?: PlayerProgression; error?: string } {
     const cleanId = sanitizePlayerId(playerId);
@@ -316,6 +384,21 @@ export class ProgressionStore {
     if (patch.equippedDiceSkin && VALID_DICE_SKINS.has(patch.equippedDiceSkin)) {
       if (p.unlockedDiceSkins.includes(patch.equippedDiceSkin)) {
         p.equippedDiceSkin = patch.equippedDiceSkin;
+      }
+    }
+    if (patch.equippedOutfit && VALID_OUTFITS.has(patch.equippedOutfit)) {
+      if (p.unlockedOutfits?.includes(patch.equippedOutfit)) {
+        p.equippedOutfit = patch.equippedOutfit;
+      }
+    }
+    if (patch.equippedPet && VALID_PETS.has(patch.equippedPet)) {
+      if (p.unlockedPets?.includes(patch.equippedPet)) {
+        p.equippedPet = patch.equippedPet;
+      }
+    }
+    if (patch.equippedAccessory && VALID_ACCESSORIES.has(patch.equippedAccessory)) {
+      if (p.unlockedAccessories?.includes(patch.equippedAccessory)) {
+        p.equippedAccessory = patch.equippedAccessory;
       }
     }
     p.updatedAt = Date.now();
@@ -367,10 +450,28 @@ export class ProgressionStore {
     }
   }
 
+  private bumpWeeklyMission(p: PlayerProgression, id: WeeklyMissionId, delta = 1) {
+    const m = p.weeklyMissions?.find((item) => item.id === id);
+    if (!m || m.completed) return;
+    m.progress = Math.min(m.target, m.progress + delta);
+    if (m.progress >= m.target) {
+      m.completed = true;
+    }
+  }
+
   public recordMissionEvent(
     playerId: string,
     ownerKey: string | undefined,
-    event: 'roll' | 'doubles' | 'buy_property' | 'build_shop' | 'collect_rent' | 'pass_go' | 'finish_match'
+    event:
+      | 'roll'
+      | 'doubles'
+      | 'buy_property'
+      | 'build_shop'
+      | 'collect_rent'
+      | 'pass_go'
+      | 'finish_match'
+      | 'minigame_win'
+      | 'business_upgrade'
   ): { ok: boolean; status: number; progression?: PlayerProgression; error?: string } {
     const cleanId = sanitizePlayerId(playerId);
     if (!cleanId) return { ok: false, status: 400, error: 'Invalid player ID' };
@@ -423,6 +524,20 @@ export class ProgressionStore {
       case 'finish_match':
         this.bumpMission(p, 'finish_match_1', 1);
         break;
+      case 'minigame_win':
+        p.coins += 30;
+        p.xp += 18;
+        p.tournamentPoints += 25;
+        p.seasonalEvent.points += 14;
+        this.bumpWeeklyMission(p, 'weekly_minigames_4', 1);
+        break;
+      case 'business_upgrade':
+        p.coins += 35;
+        p.xp += 22;
+        p.tournamentPoints += 30;
+        p.seasonalEvent.points += 16;
+        this.bumpWeeklyMission(p, 'weekly_businesses_2', 1);
+        break;
     }
     p.level = computeLevel(p.xp);
     this.checkAchievements(p);
@@ -453,6 +568,33 @@ export class ProgressionStore {
     p.xp += 40;
     p.level = computeLevel(p.xp);
     p.seasonalEvent.points += 25;
+    p.updatedAt = Date.now();
+    this.saveToDisk();
+    return { ok: true, status: 200, progression: p };
+  }
+
+  public claimWeeklyMission(
+    playerId: string,
+    ownerKey: string | undefined,
+    missionId: WeeklyMissionId
+  ): { ok: boolean; status: number; progression?: PlayerProgression; error?: string } {
+    const cleanId = sanitizePlayerId(playerId);
+    if (!cleanId) return { ok: false, status: 400, error: 'Invalid player ID' };
+    const { record, forbidden } = this.getOrCreateRecord(cleanId, ownerKey);
+    if (forbidden) return { ok: false, status: 403, error: 'Player key mismatch' };
+
+    const p = record.progression;
+    const m = p.weeklyMissions?.find((item) => item.id === missionId);
+    if (!m) return { ok: false, status: 404, error: 'Weekly mission not found' };
+    if (!m.completed) return { ok: false, status: 400, error: 'Weekly mission not completed yet' };
+    if (m.claimed) return { ok: false, status: 409, error: 'Weekly mission already claimed' };
+
+    m.claimed = true;
+    p.coins += m.rewardCoins;
+    p.diamonds += m.rewardDiamonds;
+    p.xp += 95;
+    p.level = computeLevel(p.xp);
+    p.seasonalEvent.points += 50;
     p.updatedAt = Date.now();
     this.saveToDisk();
     return { ok: true, status: 200, progression: p };
@@ -669,6 +811,115 @@ export class ProgressionStore {
     return { ok: true, status: 200, progression: p };
   }
 
+  public buyOrEquipCosmetic(
+    playerId: string,
+    ownerKey: string | undefined,
+    kind: 'outfit' | 'pet' | 'accessory',
+    itemId: string,
+    costCoins: number,
+    costDiamonds: number
+  ): { ok: boolean; status: number; progression?: PlayerProgression; error?: string } {
+    const cleanId = sanitizePlayerId(playerId);
+    if (!cleanId) return { ok: false, status: 400, error: 'Invalid player ID' };
+    const { record, forbidden } = this.getOrCreateRecord(cleanId, ownerKey);
+    if (forbidden) return { ok: false, status: 403, error: 'Player key mismatch' };
+
+    const p = record.progression;
+    if (kind === 'outfit') {
+      if (!VALID_OUTFITS.has(itemId as OutfitStyleId)) {
+        return { ok: false, status: 400, error: 'Invalid outfit' };
+      }
+      const id = itemId as OutfitStyleId;
+      p.unlockedOutfits = p.unlockedOutfits || ['classic'];
+      if (!p.unlockedOutfits.includes(id)) {
+        if (p.coins < costCoins || p.diamonds < costDiamonds) {
+          return { ok: false, status: 400, error: 'Insufficient funds', progression: p };
+        }
+        p.coins -= costCoins;
+        p.diamonds -= costDiamonds;
+        p.unlockedOutfits.push(id);
+      }
+      p.equippedOutfit = id;
+    } else if (kind === 'pet') {
+      if (!VALID_PETS.has(itemId as PetCompanionId)) {
+        return { ok: false, status: 400, error: 'Invalid pet' };
+      }
+      const id = itemId as PetCompanionId;
+      p.unlockedPets = p.unlockedPets || ['none'];
+      if (!p.unlockedPets.includes(id)) {
+        if (p.coins < costCoins || p.diamonds < costDiamonds) {
+          return { ok: false, status: 400, error: 'Insufficient funds', progression: p };
+        }
+        p.coins -= costCoins;
+        p.diamonds -= costDiamonds;
+        p.unlockedPets.push(id);
+      }
+      p.equippedPet = id;
+    } else {
+      if (!VALID_ACCESSORIES.has(itemId as AccessoryId)) {
+        return { ok: false, status: 400, error: 'Invalid accessory' };
+      }
+      const id = itemId as AccessoryId;
+      p.unlockedAccessories = p.unlockedAccessories || ['none'];
+      if (!p.unlockedAccessories.includes(id)) {
+        if (p.coins < costCoins || p.diamonds < costDiamonds) {
+          return { ok: false, status: 400, error: 'Insufficient funds', progression: p };
+        }
+        p.coins -= costCoins;
+        p.diamonds -= costDiamonds;
+        p.unlockedAccessories.push(id);
+      }
+      p.equippedAccessory = id;
+    }
+
+    p.updatedAt = Date.now();
+    this.saveToDisk();
+    return { ok: true, status: 200, progression: p };
+  }
+
+  public recordTournamentProgress(
+    playerId: string,
+    ownerKey: string | undefined,
+    kind: 'duelWin' | 'cupWin'
+  ): {
+    ok: boolean;
+    status: number;
+    earned?: { coins: number; diamonds: number; tournamentPoints: number };
+    progression?: PlayerProgression;
+    error?: string;
+  } {
+    const cleanId = sanitizePlayerId(playerId);
+    if (!cleanId) return { ok: false, status: 400, error: 'Invalid player ID' };
+    const { record, forbidden } = this.getOrCreateRecord(cleanId, ownerKey);
+    if (forbidden) return { ok: false, status: 403, error: 'Player key mismatch' };
+
+    const p = record.progression;
+    const isCup = kind === 'cupWin';
+    const coins = isCup ? 650 : 260;
+    const diamonds = isCup ? 16 : 5;
+    const tournamentPoints = isCup ? 400 : 140;
+
+    p.coins += coins;
+    p.diamonds += diamonds;
+    p.xp += isCup ? 150 : 70;
+    p.level = computeLevel(p.xp);
+    p.tournamentPoints += tournamentPoints;
+    p.seasonalEvent.points += isCup ? 90 : 35;
+    if (isCup) p.tournamentsWon = (p.tournamentsWon || 0) + 1;
+    else p.duelWins = (p.duelWins || 0) + 1;
+
+    this.bumpWeeklyMission(p, 'weekly_wins_2', 1);
+    p.updatedAt = Date.now();
+    this.saveToDisk();
+
+    return {
+      ok: true,
+      status: 200,
+      earned: { coins, diamonds, tournamentPoints },
+      progression: p,
+    };
+  }
+
   public claimSeasonTier(
     playerId: string,
     ownerKey: string | undefined,
@@ -741,6 +992,8 @@ export class ProgressionStore {
     p.tournamentPoints += tournamentPoints;
     p.seasonalEvent.points += won ? 85 : 35;
     this.bumpMission(p, 'finish_match_1', 1);
+    this.bumpWeeklyMission(p, 'weekly_matches_3', 1);
+    if (won) this.bumpWeeklyMission(p, 'weekly_wins_2', 1);
     this.checkAchievements(p);
     p.updatedAt = Date.now();
     this.saveToDisk();

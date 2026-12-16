@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DiceSkinId } from '../types/game';
-import { BOARD_TOP_Y } from './boardLayout';
+import { BOARD_TOP_Y, DICE_ANCHOR_Z, DICE_SPREAD_X } from './boardLayout';
 
 // BoxGeometry material slot order:
 // 0: +X (right), 1: -X (left), 2: +Y (top), 3: -Y (bottom), 4: +Z (front), 5: -Z (back)
@@ -142,7 +142,7 @@ export function createDice3D(maxAnisotropy: number, initialSkin: DiceSkinId = 'i
       })
   );
 
-  const dieSize = 0.82;
+  const dieSize = 0.92;
   const geo = new THREE.BoxGeometry(dieSize, dieSize, dieSize);
   const dMesh1 = new THREE.Mesh(geo, materials);
   const dMesh2 = new THREE.Mesh(geo, materials);
@@ -152,23 +152,23 @@ export function createDice3D(maxAnisotropy: number, initialSkin: DiceSkinId = 'i
   dMesh2.receiveShadow = true;
 
   // Contact shadows beneath dice
-  const shadowGeo = new THREE.CircleGeometry(0.58, 16);
+  const shadowGeo = new THREE.CircleGeometry(0.64, 16);
   const shadowMat = new THREE.MeshBasicMaterial({
     color: 0x0f172a,
     transparent: true,
-    opacity: 0.26,
+    opacity: 0.28,
     depthWrite: false,
   });
   const s1 = new THREE.Mesh(shadowGeo, shadowMat);
   const s2 = new THREE.Mesh(shadowGeo, shadowMat);
   s1.rotation.x = -Math.PI / 2;
   s2.rotation.x = -Math.PI / 2;
-  s1.position.set(-0.74, BOARD_TOP_Y + 0.015, 1.55);
-  s2.position.set(0.74, BOARD_TOP_Y + 0.015, 1.55);
+  s1.position.set(-DICE_SPREAD_X, BOARD_TOP_Y + 0.015, DICE_ANCHOR_Z);
+  s2.position.set(DICE_SPREAD_X, BOARD_TOP_Y + 0.015, DICE_ANCHOR_Z);
 
   const restY = BOARD_TOP_Y + dieSize / 2;
-  dMesh1.position.set(-0.74, restY, 1.55);
-  dMesh2.position.set(0.74, restY, 1.55);
+  dMesh1.position.set(-DICE_SPREAD_X, restY, DICE_ANCHOR_Z);
+  dMesh2.position.set(DICE_SPREAD_X, restY, DICE_ANCHOR_Z);
   group.add(s1, s2, dMesh1, dMesh2);
 
   let rolling = false;
@@ -208,19 +208,19 @@ export function createDice3D(maxAnisotropy: number, initialSkin: DiceSkinId = 'i
 
     let arc = 0;
     if (t < 0.54) {
-      arc = Math.sin((t / 0.54) * Math.PI) * 2.65;
+      arc = Math.sin((t / 0.54) * Math.PI) * 2.85;
     } else if (t < 0.8) {
       if (!bounceFlags[0]) {
         bounceFlags[0] = true;
-        onBounce?.(0, BOARD_TOP_Y + 0.05, 1.55);
+        onBounce?.(0, BOARD_TOP_Y + 0.05, DICE_ANCHOR_Z);
       }
-      arc = Math.sin(((t - 0.54) / 0.26) * Math.PI) * 0.85;
+      arc = Math.sin(((t - 0.54) / 0.26) * Math.PI) * 0.92;
     } else {
       if (!bounceFlags[1]) {
         bounceFlags[1] = true;
-        onBounce?.(0, BOARD_TOP_Y + 0.05, 1.55);
+        onBounce?.(0, BOARD_TOP_Y + 0.05, DICE_ANCHOR_Z);
       }
-      arc = Math.sin(((t - 0.8) / 0.2) * Math.PI) * 0.26;
+      arc = Math.sin(((t - 0.8) / 0.2) * Math.PI) * 0.28;
     }
 
     const meshes: [THREE.Mesh, THREE.Mesh] = [dMesh1, dMesh2];
@@ -228,9 +228,9 @@ export function createDice3D(maxAnisotropy: number, initialSkin: DiceSkinId = 'i
 
     meshes.forEach((mesh, idx) => {
       const targetRot = TARGET_EULER_FOR_FACE[targets[idx]] ?? [0, 0, 0];
-      const restX = idx === 0 ? -0.74 : 0.74;
-      const slideX = (idx === 0 ? -0.7 : 0.7) * (1 - t);
-      const slideZ = 1.55 + Math.sin(t * Math.PI * 1.5) * (idx === 0 ? -0.55 : 0.55) * (1 - t);
+      const restX = idx === 0 ? -DICE_SPREAD_X : DICE_SPREAD_X;
+      const slideX = (idx === 0 ? -0.75 : 0.75) * (1 - t);
+      const slideZ = DICE_ANCHOR_Z + Math.sin(t * Math.PI * 1.5) * (idx === 0 ? -0.55 : 0.55) * (1 - t);
 
       mesh.position.set(restX + slideX, restY + arc, slideZ);
       shadows[idx].position.set(restX + slideX, BOARD_TOP_Y + 0.015, slideZ);
@@ -256,14 +256,14 @@ export function createDice3D(maxAnisotropy: number, initialSkin: DiceSkinId = 'i
       rolling = false;
       if (!bounceFlags[2]) {
         bounceFlags[2] = true;
-        onBounce?.(0, BOARD_TOP_Y + 0.05, 1.55);
+        onBounce?.(0, BOARD_TOP_Y + 0.05, DICE_ANCHOR_Z);
       }
       meshes.forEach((mesh, idx) => {
         const [rx, , rz] = TARGET_EULER_FOR_FACE[targets[idx]] ?? [0, 0, 0];
         mesh.rotation.set(rx, seedAngles[idx], rz);
-        const restX = idx === 0 ? -0.74 : 0.74;
-        mesh.position.set(restX, restY, 1.55);
-        shadows[idx].position.set(restX, BOARD_TOP_Y + 0.015, 1.55);
+        const restX = idx === 0 ? -DICE_SPREAD_X : DICE_SPREAD_X;
+        mesh.position.set(restX, restY, DICE_ANCHOR_Z);
+        shadows[idx].position.set(restX, BOARD_TOP_Y + 0.015, DICE_ANCHOR_Z);
         shadows[idx].scale.setScalar(1);
       });
     }

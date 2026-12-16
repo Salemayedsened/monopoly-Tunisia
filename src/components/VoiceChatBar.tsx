@@ -5,8 +5,10 @@ import {
   Headphones,
   Mic,
   MicOff,
+  Radio,
   Settings2,
   Share2,
+  ShieldBan,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -42,6 +44,14 @@ interface VoiceChatBarProps {
   onSelectAudioOutput: (deviceId: string) => void;
   onOpenMicSetup?: () => void;
   onUnlockAudio?: () => void;
+  pushToTalk?: boolean;
+  pttHeld?: boolean;
+  mutedPeerIds?: string[];
+  blockedPeerIds?: string[];
+  onTogglePushToTalk?: () => void;
+  onSetPttHeld?: (held: boolean) => void;
+  onTogglePeerMute?: (clientId: string) => void;
+  onTogglePeerBlock?: (clientId: string) => void;
   compact?: boolean;
 }
 
@@ -68,6 +78,14 @@ export const VoiceChatBar: React.FC<VoiceChatBarProps> = ({
   onSelectAudioOutput,
   onOpenMicSetup,
   onUnlockAudio,
+  pushToTalk = false,
+  pttHeld = false,
+  mutedPeerIds = [],
+  blockedPeerIds = [],
+  onTogglePushToTalk,
+  onSetPttHeld,
+  onTogglePeerMute,
+  onTogglePeerBlock,
   compact = false,
 }) => {
   const t = TRANSLATIONS[language];
@@ -214,7 +232,7 @@ export const VoiceChatBar: React.FC<VoiceChatBarProps> = ({
           type="button"
           disabled={!micEnabled}
           onClick={onToggleMuteMic}
-          className={`min-h-[42px] px-3 rounded-xl font-extrabold text-xs inline-flex items-center gap-1.5 border transition-colors disabled:opacity-40 ${
+          className={`min-h-[42px] px-3 rounded-xl font-extrabold text-xs inline-flex items-center gap-1.5 border transition-colors disabled:opacity-40 whitespace-nowrap ${
             micMuted
               ? 'bg-[#C8102E] text-white border-[#C8102E]'
               : 'bg-slate-100 text-slate-800 border-slate-200 hover:bg-slate-200'
@@ -223,6 +241,63 @@ export const VoiceChatBar: React.FC<VoiceChatBarProps> = ({
           {micMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4 text-emerald-700" />}
           <span>{micMuted ? t.unmuteVoice : t.muteVoice}</span>
         </button>
+
+        {onTogglePushToTalk && (
+          <button
+            type="button"
+            onClick={onTogglePushToTalk}
+            className={`min-h-[42px] px-3 rounded-xl font-extrabold text-xs inline-flex items-center gap-1.5 border transition-colors whitespace-nowrap ${
+              pushToTalk
+                ? 'bg-amber-50 border-amber-400 text-amber-900'
+                : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            <Radio className="w-3.5 h-3.5" />
+            <span>
+              {pushToTalk
+                ? language === 'ar'
+                  ? 'اضغط للتحدث'
+                  : language === 'fr'
+                  ? 'Appuyer-Parler'
+                  : 'Push-to-Talk'
+                : language === 'ar'
+                ? 'مايك مفتوح'
+                : language === 'fr'
+                ? 'Micro Ouvert'
+                : 'Open Mic'}
+            </span>
+          </button>
+        )}
+
+        {micEnabled && pushToTalk && onSetPttHeld && (
+          <button
+            type="button"
+            onPointerDown={() => onSetPttHeld(true)}
+            onPointerUp={() => onSetPttHeld(false)}
+            onPointerLeave={() => onSetPttHeld(false)}
+            onPointerCancel={() => onSetPttHeld(false)}
+            className={`min-h-[42px] px-3.5 rounded-xl font-extrabold text-xs inline-flex items-center gap-1.5 transition-all select-none whitespace-nowrap ${
+              pttHeld
+                ? 'bg-emerald-600 text-white ring-2 ring-emerald-300 scale-[0.98]'
+                : 'bg-[#164E9F] text-white hover:bg-[#123d7e]'
+            }`}
+          >
+            <Mic className="w-4 h-4" />
+            <span>
+              {pttHeld
+                ? language === 'ar'
+                  ? 'يتحدث الآن...'
+                  : language === 'fr'
+                  ? 'En émission...'
+                  : 'Transmitting...'
+                : language === 'ar'
+                ? 'اضغط باستمرار للتحدث'
+                : language === 'fr'
+                ? 'Maintenir (Espace)'
+                : 'Hold to Talk (Space)'}
+            </span>
+          </button>
+        )}
 
         {/* Speaker / Headphones Volume & Quick Mute */}
         <div className="flex-1 min-w-[155px] flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
@@ -297,19 +372,23 @@ export const VoiceChatBar: React.FC<VoiceChatBarProps> = ({
       <div className="flex flex-wrap items-center gap-1.5">
         {room.peers.map((peer) => {
           const isMe = peer.clientId === myClientId;
-          const isTalking = peer.speaking && peer.micEnabled && !peer.muted;
+          const isPeerMuted = mutedPeerIds.includes(peer.clientId);
+          const isPeerBlocked = blockedPeerIds.includes(peer.clientId);
+          const isTalking = peer.speaking && peer.micEnabled && !peer.muted && !isPeerMuted && !isPeerBlocked;
           return (
             <div
               key={peer.clientId}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-bold transition-all ${
-                isTalking
+                isPeerBlocked
+                  ? 'bg-red-50 border-red-200 text-red-700'
+                  : isTalking
                   ? 'bg-emerald-50 border-emerald-500 text-emerald-900 ring-1 ring-emerald-300'
                   : 'bg-slate-50 border-slate-200 text-slate-700'
               }`}
             >
               {isTalking ? (
                 <Mic className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              ) : peer.muted || !peer.micEnabled ? (
+              ) : peer.muted || !peer.micEnabled || isPeerMuted || isPeerBlocked ? (
                 <MicOff className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               ) : (
                 <Mic className="w-3.5 h-3.5 text-[#164E9F] shrink-0" />
@@ -317,6 +396,26 @@ export const VoiceChatBar: React.FC<VoiceChatBarProps> = ({
               <span className="truncate max-w-[100px]">{peer.name}</span>
               {isMe && <span className="text-[10px] text-[#164E9F] font-extrabold">·</span>}
               {!peer.connected && <span className="text-[9px] text-amber-600">...</span>}
+              {!isMe && onTogglePeerMute && (
+                <button
+                  type="button"
+                  onClick={() => onTogglePeerMute(peer.clientId)}
+                  title={isPeerMuted ? 'Unmute player' : 'Mute player'}
+                  className={`p-0.5 rounded hover:bg-slate-200 ${isPeerMuted ? 'text-[#C8102E]' : 'text-slate-500'}`}
+                >
+                  {isPeerMuted ? <VolumeX className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
+                </button>
+              )}
+              {!isMe && onTogglePeerBlock && (
+                <button
+                  type="button"
+                  onClick={() => onTogglePeerBlock(peer.clientId)}
+                  title={isPeerBlocked ? 'Unblock player' : 'Block player'}
+                  className={`p-0.5 rounded hover:bg-slate-200 ${isPeerBlocked ? 'text-[#C8102E]' : 'text-slate-400'}`}
+                >
+                  <ShieldBan className="w-3 h-3" />
+                </button>
+              )}
             </div>
           );
         })}

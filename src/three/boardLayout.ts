@@ -9,17 +9,22 @@ export interface SquareTransform3D {
   tileRotY: number;
 }
 
-export const BOARD_HALF_SPAN = 7.2;
-export const CORNER_SIZE = 1.8;
-export const TILE_WIDTH = 1.2;
-export const BOARD_TOP_Y = 0.22;
+export const BOARD_HALF_SPAN = 8.77;
+export const CORNER_SIZE = 2.2;
+export const TILE_WIDTH = 1.46;
+export const BOARD_TOP_Y = 0.24;
+export const COURTYARD_HALF_SPAN = BOARD_HALF_SPAN - CORNER_SIZE; // 6.57
+export const CORNER_CENTER = BOARD_HALF_SPAN - CORNER_SIZE / 2; // 7.67
+export const INNER_TILE_START = BOARD_HALF_SPAN - CORNER_SIZE - TILE_WIDTH / 2; // 5.84
+export const DICE_ANCHOR_Z = 3.35;
+export const DICE_SPREAD_X = 0.86;
 
 export function getSquare3DTransform(id: number): SquareTransform3D {
   if (id === 0) {
     return {
       id,
-      x: 6.3,
-      z: 6.3,
+      x: CORNER_CENTER,
+      z: CORNER_CENTER,
       width: CORNER_SIZE,
       depth: CORNER_SIZE,
       side: 'corner',
@@ -30,8 +35,8 @@ export function getSquare3DTransform(id: number): SquareTransform3D {
   if (id > 0 && id < 10) {
     return {
       id,
-      x: 4.8 - (id - 1) * TILE_WIDTH,
-      z: 6.3,
+      x: INNER_TILE_START - (id - 1) * TILE_WIDTH,
+      z: CORNER_CENTER,
       width: TILE_WIDTH,
       depth: CORNER_SIZE,
       side: 'bottom',
@@ -42,8 +47,8 @@ export function getSquare3DTransform(id: number): SquareTransform3D {
   if (id === 10) {
     return {
       id,
-      x: -6.3,
-      z: 6.3,
+      x: -CORNER_CENTER,
+      z: CORNER_CENTER,
       width: CORNER_SIZE,
       depth: CORNER_SIZE,
       side: 'corner',
@@ -54,8 +59,8 @@ export function getSquare3DTransform(id: number): SquareTransform3D {
   if (id > 10 && id < 20) {
     return {
       id,
-      x: -6.3,
-      z: 4.8 - (id - 11) * TILE_WIDTH,
+      x: -CORNER_CENTER,
+      z: INNER_TILE_START - (id - 11) * TILE_WIDTH,
       width: CORNER_SIZE,
       depth: TILE_WIDTH,
       side: 'left',
@@ -66,8 +71,8 @@ export function getSquare3DTransform(id: number): SquareTransform3D {
   if (id === 20) {
     return {
       id,
-      x: -6.3,
-      z: -6.3,
+      x: -CORNER_CENTER,
+      z: -CORNER_CENTER,
       width: CORNER_SIZE,
       depth: CORNER_SIZE,
       side: 'corner',
@@ -78,8 +83,8 @@ export function getSquare3DTransform(id: number): SquareTransform3D {
   if (id > 20 && id < 30) {
     return {
       id,
-      x: -4.8 + (id - 21) * TILE_WIDTH,
-      z: -6.3,
+      x: -INNER_TILE_START + (id - 21) * TILE_WIDTH,
+      z: -CORNER_CENTER,
       width: TILE_WIDTH,
       depth: CORNER_SIZE,
       side: 'top',
@@ -90,8 +95,8 @@ export function getSquare3DTransform(id: number): SquareTransform3D {
   if (id === 30) {
     return {
       id,
-      x: 6.3,
-      z: -6.3,
+      x: CORNER_CENTER,
+      z: -CORNER_CENTER,
       width: CORNER_SIZE,
       depth: CORNER_SIZE,
       side: 'corner',
@@ -101,8 +106,8 @@ export function getSquare3DTransform(id: number): SquareTransform3D {
   }
   return {
     id,
-    x: 6.3,
-    z: -4.8 + (id - 31) * TILE_WIDTH,
+    x: CORNER_CENTER,
+    z: -INNER_TILE_START + (id - 31) * TILE_WIDTH,
     width: CORNER_SIZE,
     depth: TILE_WIDTH,
     side: 'right',
@@ -114,10 +119,12 @@ export function getSquare3DTransform(id: number): SquareTransform3D {
 export function getCharacterSlotOffset(slotIndex: number, totalOnSquare: number): { dx: number; dz: number } {
   if (totalOnSquare <= 1) return { dx: 0, dz: 0 };
   const offsets = [
-    { dx: -0.28, dz: -0.26 },
-    { dx: 0.28, dz: -0.26 },
-    { dx: -0.28, dz: 0.28 },
-    { dx: 0.28, dz: 0.28 },
+    { dx: -0.4, dz: -0.28 },
+    { dx: 0, dz: -0.28 },
+    { dx: 0.4, dz: -0.28 },
+    { dx: -0.4, dz: 0.28 },
+    { dx: 0, dz: 0.28 },
+    { dx: 0.4, dz: 0.28 },
   ];
-  return offsets[slotIndex % 4];
+  return offsets[slotIndex % 6];
 }

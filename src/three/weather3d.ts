@@ -36,10 +36,10 @@ export function resolveWeatherForSquare(
 
 export function resolveTimeOfDay(mode: TimeOfDayMode, turnNumber: number): ResolvedTimeOfDay {
   if (mode !== 'auto') return mode;
-  const cycle = (turnNumber - 1) % 9;
-  if (cycle < 3) return 'sunset';
-  if (cycle < 6) return 'day';
-  return 'night';
+  const cycle = (turnNumber - 1) % 8;
+  if (cycle < 4) return 'night';
+  if (cycle < 6) return 'sunset';
+  return 'day';
 }
 
 export interface Weather3DController {
@@ -103,6 +103,8 @@ const SKY_FRAGMENT_SHADER = `
   uniform vec3 uSunColor;
   uniform vec3 uSunDir;
   uniform float uSunGlow;
+  uniform float uNightFactor;
+  uniform float uTime;
   varying vec3 vWorldDir;
 
   void main() {
@@ -117,6 +119,20 @@ const SKY_FRAGMENT_SHADER = `
     float disc = smoothstep(0.9968, 0.9986, sunDot) * 1.15 * uSunGlow;
     col += uSunColor * (halo + corona + disc);
 
+    // Tunisian Nights Crescent Moon & Silver Halo
+    if (uNightFactor > 0.02) {
+      vec3 moonDir = normalize(vec3(-0.38, 0.44, -0.81));
+      vec3 cutoutDir = normalize(moonDir + vec3(0.022, 0.012, 0.0));
+      float mDot = dot(dir, moonDir);
+      float cDot = dot(dir, cutoutDir);
+      float moonGlow = pow(max(mDot, 0.0), 18.0) * 0.32 + pow(max(mDot, 0.0), 140.0) * 0.55;
+      float outerDisc = smoothstep(0.9986, 0.9992, mDot);
+      float innerCut = smoothstep(0.9987, 0.9992, cDot);
+      float crescent = max(0.0, outerDisc - innerCut * 0.96);
+      float twinkle = 0.88 + 0.12 * sin(uTime * 1.8 + dir.x * 12.0);
+      col += vec3(0.88, 0.93, 1.0) * (moonGlow + crescent * 1.35 * twinkle) * uNightFactor;
+    }
+
     gl_FragColor = vec4(col, 1.0);
   }
 `;
@@ -125,15 +141,17 @@ export function createWeather3D(): Weather3DController {
   const group = new THREE.Group();
   const softTex = makeSoftParticleTexture();
 
-  // 0. 3D Sunset / Atmospheric Gradient Sky Dome + Glowing Sun Disc
-  const skyGeo = new THREE.SphereGeometry(92, 32, 20);
+  // 0. 3D Atmospheric Gradient Sky Dome + Sun / Tunisian Nights Crescent Moon
+  const skyGeo = new THREE.SphereGeometry(96, 32, 20);
   const skyUniforms = {
-    uTopColor: { value: new THREE.Color(0x3b1f5e) },
-    uMidColor: { value: new THREE.Color(0xc2410c) },
-    uHorizonColor: { value: new THREE.Color(0xfdba74) },
-    uSunColor: { value: new THREE.Color(0xffedd5) },
-    uSunDir: { value: new THREE.Vector3(-0.62, 0.2, -0.76).normalize() },
-    uSunGlow: { value: 1.0 },
+    uTopColor: { value: new THREE.Color(0x03071a) },
+    uMidColor: { value: new THREE.Color(0x0d1c42) },
+    uHorizonColor: { value: new THREE.Color(0x132652) },
+    uSunColor: { value: new THREE.Color(0x9dc2ff) },
+    uSunDir: { value: new THREE.Vector3(-0.5, 0.68, -0.54).normalize() },
+    uSunGlow: { value: 0.42 },
+    uNightFactor: { value: 1.0 },
+    uTime: { value: 0 },
   };
   const skyMat = new THREE.ShaderMaterial({
     uniforms: skyUniforms,
@@ -148,21 +166,21 @@ export function createWeather3D(): Weather3DController {
   group.add(skyDome);
 
   // 1. Starfield for Night & Dusk Zenith
-  const starCount = 260;
+  const starCount = 320;
   const starPos = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i++) {
     const theta = Math.random() * Math.PI * 2;
-    const phi = Math.random() * Math.PI * 0.42;
-    const r = 74;
+    const phi = Math.random() * Math.PI * 0.44;
+    const r = 76;
     starPos[i * 3] = Math.sin(phi) * Math.cos(theta) * r;
-    starPos[i * 3 + 1] = 14 + Math.cos(phi) * r * 0.6;
+    starPos[i * 3 + 1] = 13 + Math.cos(phi) * r * 0.62;
     starPos[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * r;
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
   const starMat = new THREE.PointsMaterial({
     color: 0xfef9c3,
-    size: 0.62,
+    size: 0.68,
     map: softTex,
     transparent: true,
     opacity: 0,
@@ -325,6 +343,7 @@ export function createWeather3D(): Weather3DController {
     let targetStarOpacity = 0;
     let targetBeamOpacity = 0;
     let targetSunGlow = 1.0;
+    let targetNightFactor = 0.0;
 
     if (timeOfDay === 'day') {
       _targetSky.setHex(0xfde68a);
@@ -338,6 +357,7 @@ export function createWeather3D(): Weather3DController {
       targetSunPos = [12, 20, -10];
       targetBeamOpacity = weather === 'clear' ? 0.06 : 0;
       targetSunGlow = 0.75;
+      targetNightFactor = 0.0;
     } else if (timeOfDay === 'sunset') {
       _targetSky.setHex(0xfb923c);
       _targetZenith.setHex(0x3b1f5e);
@@ -352,34 +372,37 @@ export function createWeather3D(): Weather3DController {
       targetStarOpacity = 0.38;
       targetBeamOpacity = weather === 'clear' ? 0.085 : 0;
       targetSunGlow = 1.25;
+      targetNightFactor = 0.25;
     } else {
-      // Night
-      _targetSky.setHex(0x0f1f44);
-      _targetZenith.setHex(0x020617);
-      _targetMidSky.setHex(0x0b1736);
-      _targetSunColor.setHex(0x93c5fd);
-      _targetHemiSky.setHex(0x1e3a8a);
-      _targetHemiGround.setHex(0x1e1b4b);
-      targetSunInt = 0.78;
-      targetHemiInt = 0.46;
-      targetSunPos = [-12, 18, -14];
-      targetFogDensity = 0.0135;
-      targetStarOpacity = 0.94;
+      // Tunisian Nights — silver-blue moonlight + warm Sahara fire bounce
+      _targetSky.setHex(0x132652);
+      _targetZenith.setHex(0x03071a);
+      _targetMidSky.setHex(0x0d1c42);
+      _targetSunColor.setHex(0x9dc2ff);
+      _targetHemiSky.setHex(0x284b96);
+      _targetHemiGround.setHex(0x4a2511);
+      targetSunInt = 0.94;
+      targetHemiInt = 0.54;
+      targetSunPos = [-13, 19, -15];
+      targetFogDensity = 0.0115;
+      targetStarOpacity = 0.96;
       targetBeamOpacity = 0;
-      targetSunGlow = 0.32;
+      targetSunGlow = 0.38;
+      targetNightFactor = 1.0;
     }
 
     // Weather overrides
     if (weather === 'sandstorm') {
       _tempWeatherTint.setHex(0xd99b4e);
-      _targetSky.lerp(_tempWeatherTint, timeOfDay === 'night' ? 0.45 : 0.76);
-      _targetMidSky.lerp(_tempWeatherTint, timeOfDay === 'night' ? 0.38 : 0.72);
-      _targetZenith.lerp(_tempWeatherTint, timeOfDay === 'night' ? 0.28 : 0.55);
+      _targetSky.lerp(_tempWeatherTint, timeOfDay === 'night' ? 0.42 : 0.76);
+      _targetMidSky.lerp(_tempWeatherTint, timeOfDay === 'night' ? 0.36 : 0.72);
+      _targetZenith.lerp(_tempWeatherTint, timeOfDay === 'night' ? 0.24 : 0.55);
       targetFogDensity = 0.025;
       targetSunInt *= 0.86;
       targetStarOpacity *= 0.25;
       targetBeamOpacity = 0;
       targetSunGlow *= 0.55;
+      targetNightFactor *= 0.4;
     } else if (weather === 'rain') {
       _tempWeatherTint.setHex(0x334155);
       _targetSky.lerp(_tempWeatherTint, timeOfDay === 'night' ? 0.55 : 0.8);
@@ -391,6 +414,7 @@ export function createWeather3D(): Weather3DController {
       targetStarOpacity = 0;
       targetBeamOpacity = 0;
       targetSunGlow = 0.15;
+      targetNightFactor *= 0.15;
     } else if (weather === 'fog') {
       _tempWeatherTint.setHex(0xcbd5e1);
       _targetSky.lerp(_tempWeatherTint, timeOfDay === 'night' ? 0.4 : 0.75);
@@ -400,6 +424,7 @@ export function createWeather3D(): Weather3DController {
       targetStarOpacity *= 0.2;
       targetBeamOpacity = 0;
       targetSunGlow *= 0.35;
+      targetNightFactor *= 0.35;
     }
 
     if (!initializedSky) {
@@ -408,6 +433,7 @@ export function createWeather3D(): Weather3DController {
       skyUniforms.uMidColor.value.copy(_targetMidSky);
       skyUniforms.uHorizonColor.value.copy(_targetSky);
       skyUniforms.uSunColor.value.copy(_targetSunColor);
+      skyUniforms.uNightFactor.value = targetNightFactor;
       initializedSky = true;
     } else {
       const k = Math.min(1, dt * 2.2);
@@ -416,8 +442,15 @@ export function createWeather3D(): Weather3DController {
       skyUniforms.uMidColor.value.lerp(_targetMidSky, k);
       skyUniforms.uHorizonColor.value.lerp(_targetSky, k);
       skyUniforms.uSunColor.value.lerp(_targetSunColor, k);
+      skyUniforms.uNightFactor.value = THREE.MathUtils.damp(
+        skyUniforms.uNightFactor.value,
+        targetNightFactor,
+        2.2,
+        dt
+      );
     }
 
+    skyUniforms.uTime.value = elapsed;
     _sunDir.set(targetSunPos[0], targetSunPos[1], targetSunPos[2]).normalize();
     skyUniforms.uSunDir.value.lerp(_sunDir, Math.min(1, dt * 2.0));
     skyUniforms.uSunGlow.value = THREE.MathUtils.damp(skyUniforms.uSunGlow.value, targetSunGlow, 2.5, dt);
@@ -471,6 +504,9 @@ export function createWeather3D(): Weather3DController {
     starMat.opacity = THREE.MathUtils.damp(starMat.opacity, targetStarOpacity, 2.2, dt);
     stars.visible = starMat.opacity > 0.02;
     stars.rotation.y = elapsed * 0.008;
+    if (stars.visible) {
+      starMat.size = 0.68 + Math.sin(elapsed * 2.1) * 0.07;
+    }
 
     beamMat.opacity = THREE.MathUtils.damp(beamMat.opacity, targetBeamOpacity, 2.5, dt);
     sunbeamGroup.visible = beamMat.opacity > 0.005 && quality !== 'battery';

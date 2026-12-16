@@ -112,6 +112,18 @@ class SoundEngine {
     });
   }
 
+  victoryGoldenFanfare() {
+    const fanfare = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98, 2093.0];
+    fanfare.forEach((n, idx) => {
+      this.playTone(n, 0.28, 'triangle', 0.13, idx * 0.085);
+      this.playTone(n * 0.5, 0.24, 'sine', 0.08, idx * 0.085);
+    });
+    // Golden celebration chimes
+    [1567.98, 1975.53, 2093.0, 2637.02].forEach((n, idx) => {
+      this.playTone(n, 0.36, 'sine', 0.085, 0.62 + idx * 0.11);
+    });
+  }
+
   celebrate() {
     this.playTone(587.33, 0.09, 'triangle', 0.11, 0);
     this.playTone(783.99, 0.09, 'triangle', 0.11, 0.08);
@@ -340,6 +352,23 @@ class SoundEngine {
   robotBeep() {
     this.playTone(740, 0.065, 'sine', 0.075, 0, 980);
     this.playTone(980, 0.08, 'triangle', 0.07, 0.07, 1180);
+  }
+
+  robotExpression(mood: 'warm' | 'laughing' | 'excitement' | 'surprise' | 'anger' | 'shouting' = 'warm') {
+    if (mood === 'laughing' || mood === 'excitement') {
+      this.playTone(620, 0.07, 'triangle', 0.075, 0, 880);
+      this.playTone(840, 0.07, 'sine', 0.07, 0.06, 1160);
+      this.playTone(1040, 0.11, 'triangle', 0.07, 0.13, 1380);
+    } else if (mood === 'anger') {
+      this.playTone(280, 0.13, 'sawtooth', 0.06, 0, 170);
+      this.playTone(210, 0.18, 'sawtooth', 0.055, 0.11, 130);
+    } else if (mood === 'surprise' || mood === 'shouting') {
+      this.playTone(540, 0.08, 'triangle', 0.07, 0, 1120);
+      this.playTone(920, 0.1, 'sine', 0.06, 0.08, 720);
+    } else {
+      this.playTone(580, 0.07, 'sine', 0.065, 0, 820);
+      this.playTone(860, 0.09, 'triangle', 0.06, 0.07, 980);
+    }
   }
 }
 

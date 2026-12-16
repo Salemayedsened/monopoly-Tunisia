@@ -2,18 +2,32 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { TOKEN_META } from '../data/translations';
-import { CharacterAnimState, CharacterSkinId, Language, TokenId } from '../types/game';
+import {
+  AccessoryId,
+  CharacterAnimState,
+  CharacterSkinId,
+  Language,
+  OutfitStyleId,
+  PetCompanionId,
+  TokenId,
+} from '../types/game';
 import { CharacterRig, createCharacterRig, updateCharacterAnimation } from '../three/characters';
 
 interface CharacterPreview3DProps {
   token: TokenId;
   characterSkin?: CharacterSkinId;
+  outfit?: OutfitStyleId;
+  pet?: PetCompanionId;
+  accessory?: AccessoryId;
   language: Language;
 }
 
 export const CharacterPreview3D: React.FC<CharacterPreview3DProps> = ({
   token,
   characterSkin = 'classic',
+  outfit = 'classic',
+  pet = 'none',
+  accessory = 'none',
   language,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -87,7 +101,11 @@ export const CharacterPreview3D: React.FC<CharacterPreview3DProps> = ({
     floor.position.y = -0.06;
     scene.add(floor);
 
-    const rig = createCharacterRig(token, TOKEN_META[token].color, characterSkin);
+    const rig = createCharacterRig(token, TOKEN_META[token].color, characterSkin, {
+      outfit,
+      pet,
+      accessory,
+    });
     rigRef.current = rig;
     scene.add(rig.root);
 
@@ -160,17 +178,21 @@ export const CharacterPreview3D: React.FC<CharacterPreview3DProps> = ({
     };
   }, []);
 
-  // Swap 3D character rig when selected token or skin changes
+  // Swap 3D character rig when selected token, skin, outfit, pet, or accessory changes
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
     if (rigRef.current) {
       scene.remove(rigRef.current.root);
     }
-    const nextRig = createCharacterRig(token, TOKEN_META[token].color, characterSkin);
+    const nextRig = createCharacterRig(token, TOKEN_META[token].color, characterSkin, {
+      outfit,
+      pet,
+      accessory,
+    });
     rigRef.current = nextRig;
     scene.add(nextRig.root);
-  }, [token, characterSkin]);
+  }, [token, characterSkin, outfit, pet, accessory]);
 
   const meta = TOKEN_META[token];
 
@@ -188,22 +210,24 @@ export const CharacterPreview3D: React.FC<CharacterPreview3DProps> = ({
           <p className="text-xs font-semibold text-[#164E9F]">{meta.motto[language]}</p>
         </div>
 
-        {/* Interactive animation preview buttons */}
+        {/* Interactive animation & emote preview buttons */}
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
-          {(['idle', 'walk', 'run', 'victory'] as CharacterAnimState[]).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => setAnimMode(mode)}
-              className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize transition-colors ${
-                animMode === mode
-                  ? 'bg-[#164E9F] text-white'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              {mode}
-            </button>
-          ))}
+          {(['idle', 'walk', 'run', 'dance', 'laugh', 'wave', 'victory'] as CharacterAnimState[]).map(
+            (mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setAnimMode(mode)}
+                className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize whitespace-nowrap transition-colors ${
+                  animMode === mode
+                    ? 'bg-[#164E9F] text-white'
+                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                {mode}
+              </button>
+            )
+          )}
         </div>
       </div>
     </div>

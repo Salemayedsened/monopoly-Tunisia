@@ -15,13 +15,17 @@ import {
   X,
 } from 'lucide-react';
 import {
+  ACCESSORY_ITEMS,
   ACHIEVEMENT_META,
   CHARACTER_SKINS,
   DAILY_LOGIN_REWARDS,
   DICE_SKINS,
   MISSION_LABELS,
   MYSTERY_BOX_COSTS,
+  OUTFIT_ITEMS,
+  PET_ITEMS,
   SEASONAL_TIERS,
+  WEEKLY_MISSION_LABELS,
   WHEEL_SLICES,
 } from '../data/rewardsData';
 import {
@@ -34,6 +38,7 @@ import {
   MysteryBoxReward,
   MysteryBoxTier,
   PlayerProgression,
+  WeeklyMissionId,
   WheelSpinResult,
 } from '../types/game';
 import { sound } from '../utils/sound';
@@ -71,6 +76,11 @@ interface RewardsHubModalProps {
     ok: boolean;
     error?: string;
   }>;
+  onClaimWeeklyMission?: (missionId: WeeklyMissionId) => Promise<void>;
+  onBuyOrEquipCosmetic?: (
+    kind: 'outfit' | 'pet' | 'accessory',
+    itemId: string
+  ) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const COPY: Record<
@@ -283,6 +293,8 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
   onSpinWheel,
   onOpenMysteryBox,
   onBuyOrEquipSkin,
+  onClaimWeeklyMission,
+  onBuyOrEquipCosmetic,
 }) => {
   const [tab, setTab] = useState<RewardsTabId>(initialTab);
   const [busy, setBusy] = useState(false);
@@ -621,6 +633,73 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
                   );
                 })}
               </div>
+
+              {/* Weekly Missions */}
+              {progression.weeklyMissions && progression.weeklyMissions.length > 0 && (
+                <div className="p-4 rounded-2xl bg-white border border-amber-200 space-y-2.5">
+                  <h4 className="font-display font-bold text-sm sm:text-base text-slate-900 flex items-center gap-2">
+                    <Crown className="w-4 h-4 text-[#C58B2A]" />
+                    <span>
+                      {language === 'ar'
+                        ? 'المهام الأسبوعية الكبرى'
+                        : language === 'fr'
+                        ? 'Missions Hebdomadaires'
+                        : 'Weekly Missions'}
+                    </span>
+                  </h4>
+                  {progression.weeklyMissions.map((wm) => {
+                    const pct = Math.min(100, Math.round((wm.progress / wm.target) * 100));
+                    return (
+                      <div
+                        key={wm.id}
+                        className="p-3 rounded-xl bg-amber-50/60 border border-amber-200/80 flex flex-wrap items-center justify-between gap-3"
+                      >
+                        <div className="flex-1 min-w-[180px] space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="font-bold text-slate-900">
+                              {WEEKLY_MISSION_LABELS[wm.id]?.[language] || wm.id}
+                            </span>
+                            <span className="font-extrabold text-[#C58B2A] tabular-nums">
+                              {wm.progress}/{wm.target}
+                            </span>
+                          </div>
+                          <div className="h-2 rounded-full bg-amber-100 overflow-hidden">
+                            <div
+                              className="h-full bg-[#C58B2A] transition-all"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-extrabold text-slate-700 tabular-nums">
+                            +{wm.rewardCoins}🪙 +{wm.rewardDiamonds}💎
+                          </span>
+                          <button
+                            type="button"
+                            disabled={!wm.completed || wm.claimed || busy || !onClaimWeeklyMission}
+                            onClick={async () => {
+                              if (!onClaimWeeklyMission) return;
+                              setBusy(true);
+                              await onClaimWeeklyMission(wm.id);
+                              sound.lottery();
+                              setBusy(false);
+                            }}
+                            className={`min-h-[36px] px-3 rounded-xl text-xs font-extrabold ${
+                              wm.claimed
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : wm.completed
+                                ? 'bg-[#C8102E] text-white'
+                                : 'bg-slate-200 text-slate-500'
+                            }`}
+                          >
+                            {wm.claimed ? copy.claimed : wm.completed ? copy.claim : copy.locked}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
               {/* Achievements & Trophies */}
               <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
@@ -999,6 +1078,122 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
                   })}
                 </div>
               </div>
+
+              {/* Tunisian Outfits, Companion Pets & Accessories */}
+              {onBuyOrEquipCosmetic &&
+                (
+                  [
+                    {
+                      kind: 'outfit' as const,
+                      title:
+                        language === 'ar'
+                          ? 'الأزياء التونسية'
+                          : language === 'fr'
+                          ? 'Tenues Tunisiennes'
+                          : 'Tunisian Outfits',
+                      items: OUTFIT_ITEMS,
+                      unlockedList: progression.unlockedOutfits || ['classic'],
+                      equippedId: progression.equippedOutfit || 'classic',
+                    },
+                    {
+                      kind: 'pet' as const,
+                      title:
+                        language === 'ar'
+                          ? 'الحيوانات المرافقة ثلاثية الأبعاد'
+                          : language === 'fr'
+                          ? 'Compagnons 3D'
+                          : '3D Companion Pets',
+                      items: PET_ITEMS,
+                      unlockedList: progression.unlockedPets || ['none'],
+                      equippedId: progression.equippedPet || 'none',
+                    },
+                    {
+                      kind: 'accessory' as const,
+                      title:
+                        language === 'ar'
+                          ? 'الإكسسوارات التراثية'
+                          : language === 'fr'
+                          ? 'Accessoires'
+                          : 'Character Accessories',
+                      items: ACCESSORY_ITEMS,
+                      unlockedList: progression.unlockedAccessories || ['none'],
+                      equippedId: progression.equippedAccessory || 'none',
+                    },
+                  ] as const
+                ).map((section) => (
+                  <div key={section.kind} className="space-y-2.5">
+                    <h4 className="font-display font-bold text-sm sm:text-base text-slate-900">
+                      {section.title}
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {section.items.map((item) => {
+                        const unlocked = section.unlockedList.includes(item.id as never);
+                        const equipped = section.equippedId === item.id;
+                        const canAfford =
+                          progression.coins >= item.costCoins &&
+                          progression.diamonds >= item.costDiamonds;
+                        return (
+                          <div
+                            key={item.id}
+                            className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${
+                              equipped
+                                ? 'bg-blue-50/70 border-[#164E9F] ring-1 ring-[#164E9F]'
+                                : 'bg-white border-slate-200'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div
+                                className="w-11 h-11 rounded-xl border border-slate-300 shrink-0"
+                                style={{
+                                  background: `linear-gradient(135deg, ${item.swatchA} 50%, ${item.swatchB} 50%)`,
+                                }}
+                              />
+                              <div className="min-w-0">
+                                <p className="text-xs font-extrabold text-slate-900 truncate">
+                                  {item.name[language]}
+                                </p>
+                                <p className="text-[11px] text-slate-600 line-clamp-2">
+                                  {item.description[language]}
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={equipped || (!unlocked && !canAfford) || busy}
+                              onClick={async () => {
+                                setBusy(true);
+                                const res = await onBuyOrEquipCosmetic(section.kind, item.id);
+                                setBusy(false);
+                                if (res.ok) sound.buy();
+                                else if (res.error) setStatusMsg(res.error);
+                              }}
+                              className={`shrink-0 min-h-[38px] px-3 rounded-xl text-xs font-extrabold tabular-nums whitespace-nowrap ${
+                                equipped
+                                  ? 'bg-emerald-600 text-white'
+                                  : unlocked
+                                  ? 'bg-[#164E9F] text-white hover:bg-[#123d7e]'
+                                  : canAfford
+                                  ? 'bg-[#C8102E] text-white'
+                                  : 'bg-slate-200 text-slate-500'
+                              }`}
+                            >
+                              {equipped
+                                ? copy.equipped
+                                : unlocked
+                                ? copy.equip
+                                : [
+                                    item.costCoins > 0 ? `${item.costCoins}🪙` : '',
+                                    item.costDiamonds > 0 ? `${item.costDiamonds}💎` : '',
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' ')}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
             </div>
           )}
 

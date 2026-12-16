@@ -1,9 +1,13 @@
 import {
+  AccessoryId,
   AIDifficulty,
   CharacterSkinId,
   ChatMessage,
+  EmoteId,
   GameState,
   LocalizedText,
+  OutfitStyleId,
+  PetCompanionId,
   PublicRoomSummary,
   RoomState,
   TokenId,
@@ -35,6 +39,8 @@ export interface MultiplayerEvents {
   onRoomUpdate?: (room: RoomState) => void;
   onPublicRooms?: (rooms: PublicRoomSummary[]) => void;
   onChatMessage?: (message: ChatMessage) => void;
+  onPrivateMessage?: (message: ChatMessage) => void;
+  onPlayerEmote?: (payload: { fromClientId: string; seatPlayerId: string; emote: EmoteId }) => void;
   onGameSync?: (payload: {
     gameState: GameState;
     version: number;
@@ -91,6 +97,9 @@ export class MultiplayerVoiceClient {
     name: string;
     token: TokenId;
     characterSkin?: CharacterSkinId;
+    outfit?: OutfitStyleId;
+    pet?: PetCompanionId;
+    accessory?: AccessoryId;
   } | null = null;
 
   // WebRTC & Microphone state
@@ -107,11 +116,15 @@ export class MultiplayerVoiceClient {
 
   private micEnabled = false;
   private micMuted = false;
+  private pttMode = false;
+  private pttHeld = false;
   private speaking = false;
   private testingMic = false;
   private speakerVolume = 0.9;
   private speakerMuted = false;
   private sinkId = 'default';
+  private mutedPeerIds = new Set<string>();
+  private blockedPeerIds = new Set<string>();
 
   constructor(events: MultiplayerEvents = {}) {
     this.events = events;
@@ -272,6 +285,9 @@ export class MultiplayerVoiceClient {
             name: this.pendingJoin.name,
             token: this.pendingJoin.token,
             characterSkin: this.pendingJoin.characterSkin,
+            outfit: this.pendingJoin.outfit,
+            pet: this.pendingJoin.pet,
+            accessory: this.pendingJoin.accessory,
             reconnectKey: this.reconnectKey,
           });
         }
@@ -320,12 +336,15 @@ export class MultiplayerVoiceClient {
   public async createRoom(params: {
     name: string;
     token: TokenId;
-    maxPlayers: 2 | 3 | 4;
+    maxPlayers: 2 | 3 | 4 | 5 | 6;
     fillWithAI: boolean;
     aiDifficulty: AIDifficulty;
     isPublic?: boolean;
     title?: string;
     characterSkin?: CharacterSkinId;
+    outfit?: OutfitStyleId;
+    pet?: PetCompanionId;
+    accessory?: AccessoryId;
   }) {
     await this.connect();
     this.sendRaw({
@@ -340,6 +359,9 @@ export class MultiplayerVoiceClient {
     name: string;
     token: TokenId;
     characterSkin?: CharacterSkinId;
+    outfit?: OutfitStyleId;
+    pet?: PetCompanionId;
+    accessory?: AccessoryId;
   }) {
     await this.connect();
     const cleanCode = params.code.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -348,6 +370,9 @@ export class MultiplayerVoiceClient {
       name: params.name,
       token: params.token,
       characterSkin: params.characterSkin,
+      outfit: params.outfit,
+      pet: params.pet,
+      accessory: params.accessory,
     };
     this.sendRaw({
       type: 'room:join',
@@ -355,6 +380,9 @@ export class MultiplayerVoiceClient {
       name: params.name,
       token: params.token,
       characterSkin: params.characterSkin,
+      outfit: params.outfit,
+      pet: params.pet,
+      accessory: params.accessory,
       reconnectKey: this.reconnectKey,
     });
   }
@@ -363,7 +391,11 @@ export class MultiplayerVoiceClient {
     name: string;
     token: TokenId;
     characterSkin?: CharacterSkinId;
+    outfit?: OutfitStyleId;
+    pet?: PetCompanionId;
+    accessory?: AccessoryId;
     aiDifficulty?: AIDifficulty;
+    maxPlayers?: 2 | 3 | 4 | 5 | 6;
   }) {
     await this.connect();
     this.sendRaw({
@@ -371,6 +403,10 @@ export class MultiplayerVoiceClient {
       name: params.name,
       token: params.token,
       characterSkin: params.characterSkin,
+      outfit: params.outfit,
+      pet: params.pet,
+      accessory: params.accessory,
+      maxPlayers: params.maxPlayers ?? 4,
       aiDifficulty: params.aiDifficulty || 'strategist',
       reconnectKey: this.reconnectKey,
     });
@@ -382,19 +418,35 @@ export class MultiplayerVoiceClient {
     this.sendRaw({ type: 'chat:send', text: trimmed });
   }
 
+  public sendPrivateMessage(targetClientId: string, text: string) {
+    const trimmed = text.trim();
+    if (!trimmed || !targetClientId) return;
+    this.sendRaw({ type: 'chat:pm', targetId: targetClientId, text: trimmed });
+  }
+
+  public sendEmote(emote: EmoteId) {
+    this.sendRaw({ type: 'player:emote', emote });
+  }
+
   public updateLobby(patch: {
     name?: string;
     token?: TokenId;
-    maxPlayers?: 2 | 3 | 4;
+    maxPlayers?: 2 | 3 | 4 | 5 | 6;
     fillWithAI?: boolean;
     aiDifficulty?: AIDifficulty;
     isPublic?: boolean;
     title?: string;
     characterSkin?: CharacterSkinId;
+    outfit?: OutfitStyleId;
+    pet?: PetCompanionId;
+    accessory?: AccessoryId;
   }) {
     if (this.pendingJoin && patch.name) this.pendingJoin.name = patch.name;
     if (this.pendingJoin && patch.token) this.pendingJoin.token = patch.token;
     if (this.pendingJoin && patch.characterSkin) this.pendingJoin.characterSkin = patch.characterSkin;
+    if (this.pendingJoin && patch.outfit) this.pendingJoin.outfit = patch.outfit;
+    if (this.pendingJoin && patch.pet) this.pendingJoin.pet = patch.pet;
+    if (this.pendingJoin && patch.accessory) this.pendingJoin.accessory = patch.accessory;
     this.sendRaw({ type: 'room:update_lobby', ...patch });
   }
 
@@ -683,12 +735,57 @@ export class MultiplayerVoiceClient {
     this.unlockRemoteAudio();
     this.micMuted = muted;
     if (this.localStream) {
+      const allowTx = this.pttMode ? this.pttHeld && !muted : !muted;
       this.localStream.getAudioTracks().forEach((t) => {
-        t.enabled = !muted;
+        t.enabled = allowTx;
       });
     }
     if (muted) this.speaking = false;
     this.emitVoiceState();
+  }
+
+  public setPushToTalkMode(enabled: boolean) {
+    this.pttMode = enabled;
+    if (!enabled) {
+      this.pttHeld = false;
+    }
+    if (this.micEnabled && this.localStream) {
+      const nextMuted = enabled ? !this.pttHeld : false;
+      this.micMuted = nextMuted;
+      this.localStream.getAudioTracks().forEach((t) => {
+        t.enabled = !nextMuted;
+      });
+      if (nextMuted) this.speaking = false;
+      this.emitVoiceState();
+    }
+  }
+
+  public async setPushToTalkHeld(held: boolean) {
+    this.pttHeld = held;
+    if (!this.pttMode) return;
+    if (held && !this.micEnabled) {
+      const ok = await this.startMic();
+      if (!ok) return;
+    }
+    if (this.micEnabled) {
+      this.setMicMuted(!held);
+    }
+  }
+
+  public setPeerMuted(remoteId: string, muted: boolean) {
+    if (muted) this.mutedPeerIds.add(remoteId);
+    else this.mutedPeerIds.delete(remoteId);
+    this.applyAudioOutputSettings();
+  }
+
+  public setPeerBlocked(remoteId: string, blocked: boolean) {
+    if (blocked) {
+      this.blockedPeerIds.add(remoteId);
+      this.mutedPeerIds.add(remoteId);
+    } else {
+      this.blockedPeerIds.delete(remoteId);
+    }
+    this.applyAudioOutputSettings();
   }
 
   public setSpeakerVolume(vol: number) {
@@ -750,8 +847,12 @@ export class MultiplayerVoiceClient {
 
   private applyAudioOutputSettings() {
     for (const peer of this.peers.values()) {
-      peer.audioEl.muted = this.speakerMuted;
-      peer.audioEl.volume = this.speakerMuted ? 0 : this.speakerVolume;
+      const peerSilenced =
+        this.speakerMuted ||
+        this.mutedPeerIds.has(peer.remoteId) ||
+        this.blockedPeerIds.has(peer.remoteId);
+      peer.audioEl.muted = peerSilenced;
+      peer.audioEl.volume = peerSilenced ? 0 : this.speakerVolume;
     }
   }
 
@@ -876,8 +977,26 @@ export class MultiplayerVoiceClient {
 
       case 'chat:message': {
         const message = msg['message'] as ChatMessage | undefined;
-        if (message) {
+        if (message && !this.blockedPeerIds.has(message.senderId)) {
           this.events.onChatMessage?.(message);
+        }
+        return;
+      }
+
+      case 'chat:pm': {
+        const message = msg['message'] as ChatMessage | undefined;
+        if (message && !this.blockedPeerIds.has(message.senderId)) {
+          this.events.onPrivateMessage?.(message);
+        }
+        return;
+      }
+
+      case 'player:emote': {
+        const fromClientId = String(msg['fromClientId'] || '');
+        const seatPlayerId = String(msg['seatPlayerId'] || '');
+        const emote = msg['emote'] as EmoteId | undefined;
+        if (seatPlayerId && emote) {
+          this.events.onPlayerEmote?.({ fromClientId, seatPlayerId, emote });
         }
         return;
       }
@@ -990,8 +1109,10 @@ export class MultiplayerVoiceClient {
     pc.ontrack = (ev) => {
       const stream = ev.streams[0] || new MediaStream([ev.track]);
       session.audioEl.srcObject = stream;
-      session.audioEl.muted = this.speakerMuted;
-      session.audioEl.volume = this.speakerMuted ? 0 : this.speakerVolume;
+      const peerSilenced =
+        this.speakerMuted || this.mutedPeerIds.has(remoteId) || this.blockedPeerIds.has(remoteId);
+      session.audioEl.muted = peerSilenced;
+      session.audioEl.volume = peerSilenced ? 0 : this.speakerVolume;
       session.audioEl
         .play()
         .then(() => {

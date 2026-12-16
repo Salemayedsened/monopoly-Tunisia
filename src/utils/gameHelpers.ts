@@ -1,5 +1,41 @@
 import { BOARD_SQUARES, COLOR_GROUP_MEMBERS } from '../data/boardData';
-import { BoardSquare, ColorGroup, Player, PropertyState } from '../types/game';
+import { BoardSquare, BusinessType, ColorGroup, LocalizedText, Player, PropertyState } from '../types/game';
+
+export const BUSINESS_META: Record<
+  BusinessType,
+  { cost: number; rentMultiplier: number; label: LocalizedText; color: string }
+> = {
+  standard: {
+    cost: 0,
+    rentMultiplier: 1,
+    label: { en: 'Standard Lot', fr: 'Terrain Standard', ar: 'عقار عادي' },
+    color: '#64748B',
+  },
+  cafe: {
+    cost: 60,
+    rentMultiplier: 1.15,
+    label: { en: 'Tunisian Café (+15% Rent)', fr: 'Café Tunisien (+15%)', ar: 'مقهى تونسي (+15%)' },
+    color: '#0284C7',
+  },
+  artisan: {
+    cost: 75,
+    rentMultiplier: 1.2,
+    label: { en: 'Artisan Souk (+20% Rent)', fr: 'Atelier Souk (+20%)', ar: 'سوق حرفي (+20%)' },
+    color: '#D97706',
+  },
+  restaurant: {
+    cost: 95,
+    rentMultiplier: 1.25,
+    label: { en: 'Seafood Grill (+25% Rent)', fr: 'Restaurant Mer (+25%)', ar: 'مطعم تونسي (+25%)' },
+    color: '#C8102E',
+  },
+  resort: {
+    cost: 140,
+    rentMultiplier: 1.35,
+    label: { en: 'Djerba Resort (+35% Rent)', fr: 'Complexe Hôtelier (+35%)', ar: 'منتجع سياحي (+35%)' },
+    color: '#0D9488',
+  },
+};
 
 /**
  * Returns 1-indexed CSS grid row & col on an 11x11 board for square ID 0..39.
@@ -102,11 +138,13 @@ export function calculateRent(
   }
 
   if (square.type === 'property' && square.rent && square.group) {
+    const bizMult = BUSINESS_META[prop.businessType || 'standard']?.rentMultiplier ?? 1;
     if (prop.buildings > 0) {
-      return square.rent[prop.buildings] ?? square.rent[0];
+      return Math.round((square.rent[prop.buildings] ?? square.rent[0]) * bizMult);
     }
     const base = square.rent[0];
-    return ownsFullGroup(prop.ownerId, square.group, properties) ? base * 2 : base;
+    const setMult = ownsFullGroup(prop.ownerId, square.group, properties) ? 2 : 1;
+    return Math.round(base * setMult * bizMult);
   }
 
   return 0;
