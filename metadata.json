@@ -1,0 +1,6 @@
+{
+  "name": "Monopoly Tunisia",
+  "description": "An original Tunisian Monopoly-style mobile board game featuring 40 local cities and landmarks, Tunisian Dinars (TND), smart AI opponents, local pass-and-play multiplayer, and Arabic, French, and English support.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
