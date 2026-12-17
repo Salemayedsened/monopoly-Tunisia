@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   Bot,
+  Check,
   Coins,
   Compass,
+  Copy,
   Crown,
   Gamepad2,
   Gem,
@@ -24,6 +26,7 @@ import {
   Sparkles,
   Trophy,
   User,
+  UserPlus,
   Users,
   Volume2,
   VolumeX,
@@ -291,6 +294,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   const [onlineAIDiff, setOnlineAIDiff] = useState<AIDifficulty>('strategist');
   const [onlineIsPublic, setOnlineIsPublic] = useState(true);
   const [onlineRoomTitle, setOnlineRoomTitle] = useState('');
+  const [copiedInvite, setCopiedInvite] = useState<'code' | 'link' | null>(null);
 
   useEffect(() => {
     if (initialRoomCode) {
@@ -1186,23 +1190,96 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           ) : (
             /* Active Online Room Lobby + Real WebRTC Voice Chat + Text Chat */
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <div>
                   <p className="text-xs font-bold text-slate-500">
                     {onlineRoom.title} · {onlineRoom.isPublic ? mp.publicRoom : mp.privateRoom}
                   </p>
-                  <p className="font-display text-2xl font-extrabold tracking-widest text-[#164E9F] tabular-nums">
-                    {onlineRoom.code}
-                  </p>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <p className="font-display text-2xl font-extrabold tracking-widest text-[#164E9F] tabular-nums">
+                      {onlineRoom.code}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(onlineRoom.code).catch(() => {});
+                        setCopiedInvite('code');
+                        window.setTimeout(() => setCopiedInvite(null), 2000);
+                      }}
+                      className="min-h-[32px] px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 inline-flex items-center gap-1 whitespace-nowrap"
+                    >
+                      {copiedInvite === 'code' ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-700" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {copiedInvite === 'code'
+                          ? language === 'ar'
+                            ? 'تم النسخ'
+                            : language === 'fr'
+                            ? 'Copié'
+                            : 'Copied'
+                          : language === 'ar'
+                          ? 'نسخ الكود'
+                          : language === 'fr'
+                          ? 'Copier Code'
+                          : 'Copy Code'}
+                      </span>
+                    </button>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={onLeaveOnlineRoom}
-                  className="min-h-[40px] px-3 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5"
-                >
-                  <LogOut className="w-4 h-4 text-[#C8102E]" />
-                  <span>{t.leaveRoom}</span>
-                </button>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const inviteUrl = `${window.location.origin}/?room=${onlineRoom.code}`;
+                      if (navigator.share) {
+                        navigator
+                          .share({
+                            title: 'Monopoly Tunisia',
+                            text: `${t.roomCodeLabel}: ${onlineRoom.code}`,
+                            url: inviteUrl,
+                          })
+                          .catch(() => {
+                            navigator.clipboard?.writeText(inviteUrl).catch(() => {});
+                          });
+                      } else {
+                        navigator.clipboard?.writeText(inviteUrl).catch(() => {});
+                      }
+                      setCopiedInvite('link');
+                      window.setTimeout(() => setCopiedInvite(null), 2200);
+                    }}
+                    className="min-h-[40px] px-3.5 rounded-xl bg-gradient-to-r from-[#C58B2A] to-[#B45309] hover:brightness-110 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap"
+                  >
+                    {copiedInvite === 'link' ? (
+                      <Check className="w-4 h-4" />
+                    ) : (
+                      <UserPlus className="w-4 h-4" />
+                    )}
+                    <span>
+                      {copiedInvite === 'link'
+                        ? language === 'ar'
+                          ? 'تم نسخ رابط الدعوة'
+                          : language === 'fr'
+                          ? 'Lien copié !'
+                          : 'Invite Copied!'
+                        : language === 'ar'
+                        ? 'دعوة الأصدقاء'
+                        : language === 'fr'
+                        ? 'Inviter des Amis'
+                        : 'Invite Friends'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onLeaveOnlineRoom}
+                    className="min-h-[40px] px-3 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <LogOut className="w-4 h-4 text-[#C8102E]" />
+                    <span>{t.leaveRoom}</span>
+                  </button>
+                </div>
               </div>
 
               <p className="text-xs text-slate-600 font-medium">{t.waitingForFriendHint}</p>

@@ -8,6 +8,17 @@ export const LAUGHTER_AUDIO_FILES = [
   '/assets/aistudio/867142-3andek-elazem_5ec382a0.mp3',
 ] as const;
 
+export type SfxCategory = 'buy' | 'win' | 'loss' | 'jail' | 'surprise';
+
+// Contextual mapping over ONLY the 7 user-provided Tunisian audio clips
+const CATEGORY_INDICES: Record<SfxCategory, readonly number[]> = {
+  buy: [5, 6, 2],      // 685285, 867142, 331616
+  win: [5, 1, 2, 6],   // 685285, 190062, 331616, 867142
+  loss: [4, 0],        // 584599, 112085
+  jail: [3, 0],        // 569085, 112085
+  surprise: [2, 1, 6], // 331616, 190062, 867142
+};
+
 export interface LaughterConfig {
   enabled: boolean;
   masterMuted: boolean;
@@ -20,6 +31,7 @@ class LaughterAudioController {
   private activeAudio: HTMLAudioElement | null = null;
   private isPlaying = false;
   private lastIndex = -1;
+  private lastCategoryPlayAt = 0;
   private shuffledBag: number[] = [];
   private timerId: number | null = null;
   private pendingUnlockPlay = false;
@@ -71,7 +83,6 @@ class LaughterAudioController {
       const j = Math.floor(Math.random() * (i + 1));
       [indices[i], indices[j]] = [indices[j], indices[i]];
     }
-    // Since we pop from the end, ensure the first popped element !== lastIndex
     if (indices.length > 1 && indices[indices.length - 1] === this.lastIndex) {
       const swapIdx = Math.floor(Math.random() * (indices.length - 1));
       const lastPos = indices.length - 1;
@@ -80,7 +91,15 @@ class LaughterAudioController {
     this.shuffledBag = indices;
   }
 
-  private pickNextIndex(): number {
+  private pickNextIndex(allowed?: readonly number[]): number {
+    if (allowed && allowed.length > 0) {
+      const filtered = allowed.filter((idx) => idx !== this.lastIndex);
+      const pool = filtered.length > 0 ? filtered : allowed;
+      const chosen = pool[Math.floor(Math.random() * pool.length)];
+      this.lastIndex = chosen;
+      return chosen;
+    }
+
     if (this.shuffledBag.length === 0) {
       this.refillBag();
     }
@@ -103,8 +122,9 @@ class LaughterAudioController {
     this.clearTimer();
     if (!this.enabled || this.getEffectiveVolume() <= 0 || this.isPlaying) return;
 
-    const minDelay = initial ? 4500 : 9000;
-    const extraSpan = initial ? 5500 : 17000;
+    // Gentle, balanced non-annoying interval (18s - 38s; initial 7s - 13s)
+    const minDelay = initial ? 7000 : 18000;
+    const extraSpan = initial ? 6000 : 20000;
     const delayMs = Math.round(minDelay + Math.random() * extraSpan);
 
     this.timerId = window.setTimeout(() => {
@@ -121,18 +141,17 @@ class LaughterAudioController {
     }
   }
 
-  public playNext(): boolean {
+  private playClip(idx: number, allowPendingRetry: boolean): boolean {
     if (typeof window === 'undefined') return false;
-    if (!this.enabled || this.isPlaying) return false;
+    if (this.isPlaying) return false;
 
     const effVol = this.getEffectiveVolume();
     if (effVol <= 0) return false;
 
     this.ensurePoolLoaded();
-    if (this.pool.length === 0) return false;
+    if (this.pool.length === 0 || idx < 0 || idx >= this.pool.length) return false;
 
     this.clearTimer();
-    const idx = this.pickNextIndex();
     const audio = this.pool[idx];
 
     this.isPlaying = true;
@@ -151,7 +170,9 @@ class LaughterAudioController {
         this.activeAudio = null;
       }
       this.isPlaying = false;
-      this.scheduleNext(false);
+      if (this.enabled) {
+        this.scheduleNext(false);
+      }
     };
 
     audio.onended = handleFinished;
@@ -166,10 +187,37 @@ class LaughterAudioController {
           this.activeAudio = null;
         }
         this.isPlaying = false;
-        this.pendingUnlockPlay = true;
+        if (allowPendingRetry) {
+          this.pendingUnlockPlay = true;
+        }
       });
     }
     return true;
+  }
+
+  public playNext(): boolean {
+    if (!this.enabled || this.isPlaying) return false;
+    const effVol = this.getEffectiveVolume();
+    if (effVol <= 0) return false;
+    const idx = this.pickNextIndex();
+    return this.playClip(idx, true);
+  }
+
+  public playCategory(category: SfxCategory, minCooldownMs = 1100): boolean {
+    if (typeof window === 'undefined') return false;
+    if (this.isPlaying) return false;
+    const now = Date.now();
+    if (now - this.lastCategoryPlayAt < minCooldownMs) return false;
+
+    const effVol = this.getEffectiveVolume();
+    if (effVol <= 0) return false;
+
+    const idx = this.pickNextIndex(CATEGORY_INDICES[category]);
+    const started = this.playClip(idx, false);
+    if (started) {
+      this.lastCategoryPlayAt = now;
+    }
+    return started;
   }
 
   public updateConfig(next: LaughterConfig) {
@@ -187,10 +235,16 @@ class LaughterAudioController {
       this.activeAudio.volume = nextEffective;
     }
 
-    if (!this.enabled || nextEffective <= 0) {
+    if (nextEffective <= 0) {
       this.pendingUnlockPlay = false;
       this.clearTimer();
       this.stopCurrent();
+      return;
+    }
+
+    if (!this.enabled) {
+      this.pendingUnlockPlay = false;
+      this.clearTimer();
       return;
     }
 

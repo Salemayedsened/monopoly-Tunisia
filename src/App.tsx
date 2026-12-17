@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Briefcase,
+  Check,
   Coins,
   Compass,
+  Copy,
   Crown,
   Dices,
   Eye,
@@ -27,13 +29,13 @@ import {
   Smile,
   Sparkles,
   Trophy,
+  UserPlus,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { AuctionModal } from './components/AuctionModal';
 import { CardModal } from './components/CardModal';
 import { ChatPanel } from './components/ChatPanel';
-import { CompanionRobotHud } from './components/CompanionRobotHud';
 import { FriendsChatModal } from './components/FriendsChatModal';
 import { BoardParticleEvent, CashToast, GameBoard3D } from './components/GameBoard3D';
 import { MainMenu, PlayerSetupDraft } from './components/MainMenu';
@@ -85,9 +87,6 @@ import { getSquareWorldConfig } from './data/squareWorlds';
 import {
   createInitialCoopMission,
   drawTunisianRandomEvent,
-  pickRobotQuip,
-  RobotEventKind,
-  WELCOME_GREETING,
 } from './data/tunisianSystems';
 import { TOKEN_META, TRANSLATIONS } from './data/translations';
 import {
@@ -120,12 +119,10 @@ import {
   GraphicsQuality,
   Language,
   LeaderboardEntry,
-  LocalizedText,
   LogEntry,
   MissionId,
   MusicTrack,
   MysteryBoxTier,
-  NpcVoiceMode,
   OutfitStyleId,
   PetCompanionId,
   Player,
@@ -142,7 +139,6 @@ import {
   TokenId,
   TunisianActivityId,
   TunisianRandomEvent,
-  VoiceEmotion,
   WeatherMode,
   WeeklyMissionId,
 } from './types/game';
@@ -153,7 +149,7 @@ import {
   shouldAIBuyProperty,
   shouldAIPayJailBail,
 } from './utils/aiLogic';
-import { ambientAudio } from './utils/ambientAudio';
+import { backgroundMusic } from './utils/backgroundMusic';
 import {
   BUSINESS_META,
   calculateNetWorth,
@@ -163,11 +159,6 @@ import {
   canSellBuildingOnSquare,
   getLiquidableValue,
 } from './utils/gameHelpers';
-import {
-  speakRobotText,
-  speakTunisianDialog,
-  stopNpcSpeech,
-} from './utils/npcVoice';
 import { laughterPlayer } from './utils/laughterPlayer';
 import { sound } from './utils/sound';
 import {
@@ -209,14 +200,12 @@ export default function App() {
   const [muted, setMuted] = useState<boolean>(initialSettings.muted);
   const [graphicsQuality, setGraphicsQuality] = useState<GraphicsQuality>(initialSettings.graphicsQuality);
   const [musicVolume, setMusicVolume] = useState<number>(initialSettings.musicVolume);
-  const [ambientVolume, setAmbientVolume] = useState<number>(initialSettings.ambientVolume);
   const [sfxVolume, setSfxVolume] = useState<number>(initialSettings.sfxVolume);
-  const [laughterVolume, setLaughterVolume] = useState<number>(initialSettings.laughterVolume);
-  const [laughterMuted, setLaughterMuted] = useState<boolean>(initialSettings.laughterMuted);
+  const [sfxMuted, setSfxMuted] = useState<boolean>(initialSettings.laughterMuted);
   const [weatherMode, setWeatherMode] = useState<WeatherMode>(initialSettings.weatherMode);
   const [timeOfDayMode, setTimeOfDayMode] = useState<TimeOfDayMode>(initialSettings.timeOfDayMode);
-  const [npcVoiceMode, setNpcVoiceMode] = useState<NpcVoiceMode>(initialSettings.npcVoiceMode);
   sound.muted = muted;
+  sound.sfxMuted = sfxMuted;
   sound.sfxVolume = sfxVolume;
 
   const [profiles, setProfiles] = useState<PlayerProfile[]>(() => loadProfiles());
@@ -230,6 +219,7 @@ export default function App() {
   const [showProfiles, setShowProfiles] = useState(false);
   const [showMobileLog, setShowMobileLog] = useState(false);
   const [hideVictoryModal, setHideVictoryModal] = useState(false);
+  const [copiedInviteInMatch, setCopiedInviteInMatch] = useState(false);
   const [diceRollSeq, setDiceRollSeq] = useState(0);
   const [reactionBubble, setReactionBubble] = useState<ReactionBubble | null>(null);
   const [activeAnimOverrides, setActiveAnimOverrides] = useState<
@@ -238,13 +228,11 @@ export default function App() {
   const [particleEvent, setParticleEvent] = useState<BoardParticleEvent | null>(null);
   const [cashToast, setCashToast] = useState<CashToast | null>(null);
   const [activeSquareEncounter, setActiveSquareEncounter] = useState<ActiveSquareEncounter | null>(null);
-  const [npcSpeaking, setNpcSpeaking] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(true);
   const [activitiesOpen, setActivitiesOpen] = useState(false);
   const [activeActivityTab, setActiveActivityTab] = useState<TunisianActivityId>('camel');
   const [activityStats, setActivityStats] = useState<ActivityProgressStats>(() => loadActivityStats());
   const [activeRandomEvent, setActiveRandomEvent] = useState<TunisianRandomEvent | null>(null);
-  const [robotMessage, setRobotMessage] = useState<LocalizedText>(WELCOME_GREETING.text);
   const [localCoopIndex, setLocalCoopIndex] = useState(0);
   const [localCoopMission, setLocalCoopMission] = useState(() => createInitialCoopMission(0));
 
@@ -344,64 +332,13 @@ export default function App() {
   const latestLangRef = useRef(language);
   latestLangRef.current = language;
 
-  const prevRegionRef = useRef<RegionId>('urban');
-
-  const triggerRobotEvent = useCallback(
-    (
-      event: RobotEventKind,
-      opts?: {
-        squareName?: string;
-        playerName?: string;
-        emotion?: VoiceEmotion;
-        minGapMs?: number;
-      }
-    ) => {
-      const msg = pickRobotQuip({
-        event,
-        squareName: opts?.squareName,
-        playerName: opts?.playerName,
-      });
-      setRobotMessage(msg);
-      const emotion: VoiceEmotion =
-        opts?.emotion ??
-        (event === 'win' || event === 'buy' || event === 'welcome'
-          ? 'excitement'
-          : event === 'lose' || event === 'rent'
-            ? 'anger'
-            : event === 'jail'
-              ? 'shouting'
-              : 'laughing');
-      speakRobotText({
-        text: msg[latestLangRef.current],
-        lang: latestLangRef.current,
-        emotion,
-        muted,
-        volume: sfxVolume,
-        minGapMs: opts?.minGapMs ?? 0,
-      });
-    },
-    [muted, sfxVolume]
-  );
-
   const handleEnvironmentChange = useCallback(
     (region: RegionId, weather: ResolvedWeather, timeOfDay: ResolvedTimeOfDay) => {
       setCurrentRegion(region);
       setResolvedWeather(weather);
       setResolvedTimeOfDay(timeOfDay);
-      if (gameRef.current && prevRegionRef.current !== region) {
-        prevRegionRef.current = region;
-        const regionEvt: RobotEventKind =
-          region === 'desert'
-            ? 'region_desert'
-            : region === 'coast'
-              ? 'region_coast'
-              : region === 'historic'
-                ? 'region_historic'
-                : 'region_urban';
-        triggerRobotEvent(regionEvt, { emotion: 'warm', minGapMs: 5500 });
-      }
     },
-    [triggerRobotEvent]
+    []
   );
 
   const refreshSpotifyStatus = useCallback(async () => {
@@ -511,45 +448,52 @@ export default function App() {
     }
   }, [musicVolume, muted, spotifyDeviceId, musicPlaying]);
 
-  // Sync procedural regional music & natural ambient weather/city sounds
+  // Entry & Main Menu ONLY background music controller (stops completely when a match starts)
   useEffect(() => {
-    const usingExternalAudio = Boolean(
-      spotifyEmbedActive ||
-        (activeTrack.spotifyUri && spotifyDeviceId) ||
-        activeTrack.previewUrl
-    );
-    const activeSquareId = game?.players[game.currentPlayerIndex]?.position ?? 0;
-    const ambienceChannel = getSquareWorldConfig(activeSquareId).ambienceChannel;
-    ambientAudio.updateState({
-      enabled: Boolean(game),
+    backgroundMusic.initAndAutoStart();
+    return () => {
+      backgroundMusic.dispose();
+    };
+  }, []);
+
+  useEffect(() => {
+    const inMenuOrSplash = !game;
+    backgroundMusic.updateConfig({
+      playing: inMenuOrSplash && musicPlaying,
       muted,
-      region: currentRegion,
-      weather: resolvedWeather,
-      ambienceChannel,
-      ambientVolume,
-      musicVolume,
-      musicPlaying,
-      externalSpotifyActive: usingExternalAudio,
-      musicRegion: currentRegion,
+      volume: musicVolume,
     });
-  }, [
-    game,
-    muted,
-    currentRegion,
-    resolvedWeather,
-    ambientVolume,
-    musicVolume,
-    musicPlaying,
-    activeTrack,
-    spotifyDeviceId,
-    spotifyEmbedActive,
-  ]);
+
+    if (game) {
+      if (previewAudioRef.current) {
+        previewAudioRef.current.pause();
+      }
+      if (spotifyDeviceId) {
+        sdkManagerRef.current?.pause().catch(() => {});
+        spotifyPause(spotifyDeviceId).catch(() => {});
+      }
+    }
+  }, [game, musicPlaying, muted, musicVolume, spotifyDeviceId]);
+
+  useEffect(() => {
+    if (game) return;
+    const handleUnlockMusic = () => {
+      backgroundMusic.unlock();
+      laughterPlayer.unlock();
+    };
+    window.addEventListener('pointerdown', handleUnlockMusic, { passive: true });
+    window.addEventListener('keydown', handleUnlockMusic, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleUnlockMusic);
+      window.removeEventListener('keydown', handleUnlockMusic);
+    };
+  }, [game]);
 
   const stepTrackRef = useRef<(delta: 1 | -1) => void>(() => {});
 
   const startTrackPlayback = useCallback(
     async (track: MusicTrack, explicitQueue?: MusicTrack[]) => {
-      ambientAudio.unlock();
+      backgroundMusic.unlock();
       sdkManagerRef.current?.activateElement();
       if (previewAudioRef.current) {
         previewAudioRef.current.pause();
@@ -633,7 +577,7 @@ export default function App() {
 
   const handlePlaySpotifyPlaylist = useCallback(
     async (contextUri: string, firstTrack?: MusicTrack, tracksQueue?: MusicTrack[]) => {
-      ambientAudio.unlock();
+      backgroundMusic.unlock();
       sdkManagerRef.current?.activateElement();
       if (!spotifyDeviceId) {
         setSpotifySdkError(t.spotifySdkConnecting);
@@ -723,35 +667,10 @@ export default function App() {
   );
 
   const handleToggleMusic = useCallback(async () => {
-    ambientAudio.unlock();
-    sdkManagerRef.current?.activateElement();
-
-    if (activeTrack.spotifyUri && spotifyDeviceId) {
-      if (musicPlaying) {
-        await sdkManagerRef.current?.pause();
-        spotifyPause(spotifyDeviceId).catch(() => {});
-        setMusicPlaying(false);
-      } else {
-        await sdkManagerRef.current?.resume();
-        setMusicPlaying(true);
-      }
-      return;
-    }
-
-    if (musicPlaying) {
-      if (previewAudioRef.current) previewAudioRef.current.pause();
-      setMusicPlaying(false);
-      return;
-    }
-
-    if (previewAudioRef.current) {
-      await previewAudioRef.current.play().catch(() => {});
-      setMusicPlaying(true);
-      return;
-    }
-
-    await startTrackPlayback(activeTrack);
-  }, [activeTrack, musicPlaying, spotifyDeviceId, startTrackPlayback]);
+    if (game) return;
+    backgroundMusic.unlock();
+    setMusicPlaying((p) => !p);
+  }, [game]);
 
   const handleSelectTrack = useCallback(
     (track: MusicTrack, queue?: MusicTrack[]) => {
@@ -834,16 +753,17 @@ export default function App() {
       graphicsQuality,
       musicVolume,
       voiceVolume,
-      ambientVolume,
+      ambientVolume: 0,
       sfxVolume,
-      laughterVolume,
-      laughterMuted,
+      laughterVolume: sfxVolume,
+      laughterMuted: sfxMuted,
       pushToTalk,
       weatherMode,
       timeOfDayMode,
-      npcVoiceMode,
+      npcVoiceMode: 'regional',
     });
     sound.muted = muted;
+    sound.sfxMuted = sfxMuted;
     sound.sfxVolume = sfxVolume;
   }, [
     language,
@@ -851,26 +771,23 @@ export default function App() {
     graphicsQuality,
     musicVolume,
     voiceVolume,
-    ambientVolume,
     sfxVolume,
-    laughterVolume,
-    laughterMuted,
+    sfxMuted,
     pushToTalk,
     weatherMode,
     timeOfDayMode,
-    npcVoiceMode,
   ]);
 
-  // Sync automatic random pre-recorded laughter playback during active gameplay
+  // Sync automatic & event-triggered Tunisian SFX clips during active gameplay
   const isGameplayActive = Boolean(game) && game?.phase !== 'GAME_OVER';
   useEffect(() => {
     laughterPlayer.updateConfig({
       enabled: isGameplayActive,
       masterMuted: muted,
-      laughterMuted,
-      volume: laughterVolume,
+      laughterMuted: sfxMuted,
+      volume: sfxVolume,
     });
-  }, [isGameplayActive, muted, laughterMuted, laughterVolume]);
+  }, [isGameplayActive, muted, sfxMuted, sfxVolume]);
 
   useEffect(() => {
     if (!isGameplayActive) return;
@@ -1033,7 +950,6 @@ export default function App() {
       onCoopCompleted: ({ missionTitle, coins, diamonds }) => {
         sound.oudFlourish();
         const curLang = latestLangRef.current;
-        setRobotMessage(missionTitle);
         setGame((prev) =>
           prev
             ? {
@@ -1096,9 +1012,8 @@ export default function App() {
       if (reactionTimerRef.current) window.clearTimeout(reactionTimerRef.current);
       if (previewAudioRef.current) previewAudioRef.current.pause();
       localObjectUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
-      stopNpcSpeech();
-      ambientAudio.dispose();
       laughterPlayer.dispose();
+      backgroundMusic.dispose();
     };
   }, []);
 
@@ -1106,16 +1021,16 @@ export default function App() {
     setMuted((m) => !m);
   };
 
-  const handleChangeLaughterVolume = useCallback((v: number) => {
+  const handleChangeSfxVolume = useCallback((v: number) => {
     const clamped = Math.max(0, Math.min(1, v));
-    setLaughterVolume(clamped);
-    if (clamped > 0) setLaughterMuted(false);
+    setSfxVolume(clamped);
+    if (clamped > 0) setSfxMuted(false);
     laughterPlayer.unlock();
   }, []);
 
-  const handleToggleLaughterMute = useCallback(() => {
+  const handleToggleSfxMute = useCallback(() => {
     laughterPlayer.unlock();
-    setLaughterMuted((m) => !m);
+    setSfxMuted((m) => !m);
   }, []);
 
   const handleCreateProfile = (name: string, token: TokenId) => {
@@ -1219,13 +1134,8 @@ export default function App() {
           }
         })
         .catch(() => {});
-
-      triggerRobotEvent(won ? 'win' : 'lose', {
-        playerName: myPlayer.name,
-        emotion: won ? 'excitement' : 'anger',
-      });
     },
-    [mySeatPlayerId, onlineRoom, triggerRobotEvent]
+    [mySeatPlayerId, onlineRoom]
   );
 
   useEffect(() => {
@@ -1235,7 +1145,6 @@ export default function App() {
   }, [game, recordMatchStats]);
 
   const startNewGame = (drafts: PlayerSetupDraft[]) => {
-    ambientAudio.unlock();
     laughterPlayer.unlock();
     sound.buy();
     const players: Player[] = drafts.map((d, idx) => ({
@@ -1278,14 +1187,12 @@ export default function App() {
     };
     setGame(freshGame);
     setActiveSquareEncounter(null);
-    stopNpcSpeech();
     setInspectSquareId(null);
     setPortfolioTab(null);
   };
 
   const continueSavedGame = () => {
     if (!savedGame) return;
-    ambientAudio.unlock();
     laughterPlayer.unlock();
     sound.click();
     setActiveSquareEncounter(null);
@@ -1326,7 +1233,8 @@ export default function App() {
       setRoomError(null);
       setVoiceError(null);
       setVoiceErrorCode(null);
-      ambientAudio.unlock();
+      laughterPlayer.unlock();
+      backgroundMusic.unlock();
       mpClientRef.current?.unlockRemoteAudio();
       await mpClientRef.current
         ?.createRoom({
@@ -1348,7 +1256,8 @@ export default function App() {
       setRoomError(null);
       setVoiceError(null);
       setVoiceErrorCode(null);
-      ambientAudio.unlock();
+      laughterPlayer.unlock();
+      backgroundMusic.unlock();
       mpClientRef.current?.unlockRemoteAudio();
       await mpClientRef.current
         ?.joinRoom({
@@ -1370,7 +1279,8 @@ export default function App() {
       setRoomError(null);
       setVoiceError(null);
       setVoiceErrorCode(null);
-      ambientAudio.unlock();
+      laughterPlayer.unlock();
+      backgroundMusic.unlock();
       mpClientRef.current?.unlockRemoteAudio();
       await mpClientRef.current
         ?.quickMatch({
@@ -1467,7 +1377,6 @@ export default function App() {
   const handleToggleMic = useCallback(async () => {
     setVoiceError(null);
     setVoiceErrorCode(null);
-    ambientAudio.unlock();
     mpClientRef.current?.unlockRemoteAudio();
     await mpClientRef.current?.toggleMicrophone();
   }, []);
@@ -1507,7 +1416,6 @@ export default function App() {
   const handleRetryMic = useCallback(async () => {
     setVoiceError(null);
     setVoiceErrorCode(null);
-    ambientAudio.unlock();
     mpClientRef.current?.unlockRemoteAudio();
     const ok = await mpClientRef.current?.startMic();
     return Boolean(ok);
@@ -1525,7 +1433,6 @@ export default function App() {
   }, []);
 
   const handleUnlockVoiceAudio = useCallback(() => {
-    ambientAudio.unlock();
     mpClientRef.current?.unlockRemoteAudio();
   }, []);
 
@@ -1698,7 +1605,6 @@ export default function App() {
 
   const handleStartOnlineGame = useCallback(() => {
     if (!onlineRoom || myClientId !== onlineRoom.hostClientId) return;
-    ambientAudio.unlock();
     laughterPlayer.unlock();
     mpClientRef.current?.unlockRemoteAudio();
     sound.buy();
@@ -1848,7 +1754,6 @@ export default function App() {
         sound.jail();
         triggerReaction(player, 'jail', 'grumpy', 'react', 2500);
         spawnParticle(player.id, 'alert');
-        triggerRobotEvent('jail', { playerName: player.name, emotion: 'shouting' });
         const updatedPlayers = state.players.map((p, i) =>
           i === pIdx ? { ...p, position: 10, inJail: true, jailTurns: 0 } : p
         );
@@ -1865,10 +1770,9 @@ export default function App() {
       if (sq.type === 'tax') {
         const tax = sq.taxAmount ?? 100;
         if (player.cash >= tax) {
-          sound.coin();
+          sound.grumble();
           triggerReaction(player, 'rent', 'grumpy', 'react', 2200);
           spawnParticle(player.id, 'alert');
-          triggerRobotEvent('rent', { playerName: player.name, emotion: 'anger', minGapMs: 2500 });
           showCashToast(`-${tax} ${t.tnd}`, false);
           const updatedPlayers = state.players.map((p, i) =>
             i === pIdx ? { ...p, cash: p.cash - tax } : p
@@ -1948,19 +1852,11 @@ export default function App() {
         if (!owner) return finishToRollOrEnd(state);
 
         if (player.cash >= rent) {
-          sound.coin();
+          sound.grumble();
           triggerReaction(player, 'rent', 'grumpy', 'react', 2300);
           spawnParticle(player.id, 'alert');
           showCashToast(`-${rent} ${t.tnd}`, false);
           emitMissionEvent('collect_rent', owner);
-          if (!player.isAI || rent >= 80) {
-            triggerRobotEvent('rent', {
-              playerName: player.name,
-              squareName: sq.name[language],
-              emotion: 'anger',
-              minGapMs: 2500,
-            });
-          }
           const updatedPlayers = state.players.map((p) => {
             if (p.id === player.id) return { ...p, cash: p.cash - rent };
             if (p.id === owner.id) return { ...p, cash: p.cash + rent };
@@ -2022,24 +1918,17 @@ export default function App() {
       };
       setActiveSquareEncounter(enc);
 
-      const speechLang = npcVoiceMode === 'regional' ? cfg.speechLang : language;
       if (cfg.theme === 'prison_arrest' && isJailPenalty) {
-        triggerRobotEvent('jail', { playerName: player.name, emotion: 'shouting' });
+        sound.jail();
+      } else if (cfg.theme === 'desert_camel' || cfg.theme === 'oasis_tozeur') {
+        sound.camelCall();
+      } else if (cfg.theme === 'djerba_beach' || cfg.theme === 'hammamet_resort') {
+        sound.waterSplash();
       } else {
-        speakTunisianDialog({
-          text: cfg.dialogue[speechLang],
-          lang: speechLang,
-          theme: cfg.theme,
-          emotion: cfg.emotion,
-          muted,
-          volume: sfxVolume,
-          playThemeCue: true,
-          onStart: () => setNpcSpeaking(true),
-          onEnd: () => setNpcSpeaking(false),
-        });
+        sound.card();
       }
     },
-    [language, muted, npcVoiceMode, sfxVolume, triggerRobotEvent]
+    []
   );
 
   const triggerLandingEncounterIfEligible = useCallback(() => {
@@ -2127,7 +2016,6 @@ export default function App() {
 
   const handleRollDice = useCallback(() => {
     if (!game || game.phase !== 'WAITING_ROLL') return;
-    ambientAudio.unlock();
     laughterPlayer.unlock();
     sound.dice();
 
@@ -2139,12 +2027,6 @@ export default function App() {
 
     emitMissionEvent('roll', roller);
     if (isDouble) emitMissionEvent('doubles', roller);
-    triggerRobotEvent('roll', {
-      playerName: roller.name,
-      squareName: BOARD_SQUARES[roller.position].name[language],
-      emotion: 'laughing',
-      minGapMs: 3600,
-    });
 
     setDiceRollSeq((s) => s + 1);
     setGame((prev) => (prev ? { ...prev, phase: 'ROLLING', dice: [d1, d2] } : prev));
@@ -2377,44 +2259,16 @@ export default function App() {
 
   const handleEncounterPayBail = useCallback(() => {
     handlePayJailBail(true);
-    stopNpcSpeech();
-    setNpcSpeaking(false);
     setActiveSquareEncounter(null);
   }, [handlePayJailBail]);
 
   const handleEncounterUseJailCard = useCallback(() => {
     handleUseJailCard(true);
-    stopNpcSpeech();
-    setNpcSpeaking(false);
     setActiveSquareEncounter(null);
   }, [handleUseJailCard]);
 
   const handleCloseEncounter = useCallback(() => {
-    stopNpcSpeech();
-    setNpcSpeaking(false);
     setActiveSquareEncounter(null);
-  }, []);
-
-  const handleReplayNpcVoice = useCallback(() => {
-    if (!activeSquareEncounter) return;
-    const cfg = getSquareWorldConfig(activeSquareEncounter.squareId);
-    const speechLang = npcVoiceMode === 'regional' ? cfg.speechLang : language;
-    speakTunisianDialog({
-      text: cfg.dialogue[speechLang],
-      lang: speechLang,
-      theme: cfg.theme,
-      emotion: cfg.emotion,
-      muted,
-      volume: sfxVolume,
-      playThemeCue: false,
-      onStart: () => setNpcSpeaking(true),
-      onEnd: () => setNpcSpeaking(false),
-    });
-  }, [activeSquareEncounter, language, muted, npcVoiceMode, sfxVolume]);
-
-  const handleToggleNpcVoiceMode = useCallback(() => {
-    sound.click();
-    setNpcVoiceMode((m) => (m === 'regional' ? 'match_ui' : 'regional'));
   }, []);
 
   const handleBuyCurrentProperty = useCallback(() => {
@@ -2430,11 +2284,6 @@ export default function App() {
     spawnParticle(player.id, 'gold');
     showCashToast(`-${price} ${t.tnd}`, false);
     emitMissionEvent('buy_property', player);
-    triggerRobotEvent('buy', {
-      playerName: player.name,
-      squareName: sq.name[language],
-      emotion: 'excitement',
-    });
     setGame((prev) => {
       if (!prev) return prev;
       const updatedPlayers = prev.players.map((p, i) =>
@@ -3036,9 +2885,8 @@ export default function App() {
     const debtor = game.players.find((p) => p.id === debt.playerId);
     if (!debtor) return;
 
-    sound.jail();
+    sound.grumble();
     spawnParticle(debtor.id, 'alert');
-    triggerRobotEvent('lose', { playerName: debtor.name, emotion: 'anger' });
     setGame((prev) => {
       if (!prev || !prev.pendingDebt) return prev;
       const d = prev.pendingDebt;
@@ -3068,7 +2916,7 @@ export default function App() {
       if (checked.phase === 'GAME_OVER') return checked;
       return advanceTurn(checked);
     });
-  }, [advanceTurn, checkWinner, game, t.bankruptLabel]);
+  }, [advanceTurn, checkWinner, game, spawnParticle, t.bankruptLabel]);
 
   const handleClaimActivityReward = useCallback(
     (payload: ActivityRewardPayload) => {
@@ -3088,7 +2936,6 @@ export default function App() {
         return next;
       });
 
-      triggerRobotEvent('activity', { emotion: 'laughing' });
       emitMissionEvent('minigame_win');
 
       if (game) {
@@ -3162,11 +3009,11 @@ export default function App() {
 
       if (curr && totalTndDelta !== 0) {
         if (totalTndDelta > 0) {
-          sound.buy();
+          sound.win();
           spawnParticle(curr.id, 'gold');
           showCashToast(`+${totalTndDelta} ${t.tnd}`, true);
         } else {
-          sound.coin();
+          sound.grumble();
           spawnParticle(curr.id, 'alert');
           showCashToast(`${totalTndDelta} ${t.tnd}`, false);
         }
@@ -3204,14 +3051,11 @@ export default function App() {
 
   const handleEndTurn = useCallback(() => {
     if (!game || game.phase !== 'TURN_END') return;
-    sound.click();
-    stopNpcSpeech();
-    setNpcSpeaking(false);
     setActiveSquareEncounter(null);
 
     const curr = game.players[game.currentPlayerIndex];
     const isActingHuman = curr && !curr.isAI && (!onlineRoom || curr.id === mySeatPlayerId);
-    if (isActingHuman && !activeRandomEvent && Math.random() < 0.28) {
+    if (isActingHuman && !activeRandomEvent && Math.random() < 0.34) {
       setActiveRandomEvent(drawTunisianRandomEvent(game.turnNumber));
       return;
     }
@@ -3411,6 +3255,14 @@ export default function App() {
           onOpenTournaments={() => setTournamentsOpen(true)}
           onOpenFriendsChat={() => setFriendsChatOpen(true)}
           onOpenSettings={() => setSettingsOpen(true)}
+          musicPlaying={musicPlaying}
+          musicVolume={musicVolume}
+          sfxVolume={sfxVolume}
+          sfxMuted={sfxMuted}
+          onToggleMusic={handleToggleMusic}
+          onChangeMusicVolume={setMusicVolume}
+          onChangeSfxVolume={handleChangeSfxVolume}
+          onToggleSfxMute={handleToggleSfxMute}
         />
         <ProfilesModal
           open={showProfiles}
@@ -3497,26 +3349,23 @@ export default function App() {
           open={settingsOpen}
           language={language}
           muted={muted}
+          musicPlaying={musicPlaying}
           musicVolume={musicVolume}
           voiceVolume={voiceVolume}
-          ambientVolume={ambientVolume}
           sfxVolume={sfxVolume}
-          laughterVolume={laughterVolume}
-          laughterMuted={laughterMuted}
+          sfxMuted={sfxMuted}
           pushToTalk={pushToTalk}
           graphicsQuality={graphicsQuality}
           weatherMode={weatherMode}
           timeOfDayMode={timeOfDayMode}
-          npcVoiceMode={npcVoiceMode}
           onClose={() => setSettingsOpen(false)}
           onChangeLanguage={setLanguage}
           onToggleMute={handleToggleMute}
+          onToggleMusic={handleToggleMusic}
           onChangeMusicVolume={setMusicVolume}
           onChangeVoiceVolume={handleChangeVoiceVolume}
-          onChangeAmbientVolume={setAmbientVolume}
-          onChangeSfxVolume={setSfxVolume}
-          onChangeLaughterVolume={handleChangeLaughterVolume}
-          onToggleLaughterMute={handleToggleLaughterMute}
+          onChangeSfxVolume={handleChangeSfxVolume}
+          onToggleSfxMute={handleToggleSfxMute}
           onTogglePushToTalk={handleTogglePushToTalk}
           onOpenMicSetup={() => {
             setSettingsOpen(false);
@@ -3525,7 +3374,6 @@ export default function App() {
           onChangeGraphicsQuality={setGraphicsQuality}
           onChangeWeatherMode={setWeatherMode}
           onChangeTimeOfDayMode={setTimeOfDayMode}
-          onChangeNpcVoiceMode={setNpcVoiceMode}
         />
         <MatchRewardsModal
           rewards={lastMatchRewards}
@@ -3568,9 +3416,9 @@ export default function App() {
           onChangeLanguage={setLanguage}
           onToggleMute={handleToggleMute}
           onEnterGame={() => {
-            ambientAudio.unlock();
+            backgroundMusic.unlock();
+            laughterPlayer.unlock();
             setWelcomeOpen(false);
-            triggerRobotEvent('welcome', { emotion: 'excitement', minGapMs: 1200 });
           }}
         />
       </div>
@@ -3682,6 +3530,32 @@ export default function App() {
             <>
               <button
                 type="button"
+                onClick={() => {
+                  const inviteUrl = `${window.location.origin}/?room=${onlineRoom.code}`;
+                  navigator.clipboard?.writeText(inviteUrl).catch(() => {});
+                  setCopiedInviteInMatch(true);
+                  window.setTimeout(() => setCopiedInviteInMatch(false), 2000);
+                }}
+                aria-label="Invite Friends"
+                className="min-h-[40px] px-2.5 rounded-xl border border-[#C58B2A]/60 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-extrabold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              >
+                {copiedInviteInMatch ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-700" />
+                ) : (
+                  <UserPlus className="w-3.5 h-3.5 text-[#C58B2A]" />
+                )}
+                <span className="hidden lg:inline">
+                  {copiedInviteInMatch
+                    ? language === 'ar'
+                      ? 'تم النسخ'
+                      : language === 'fr'
+                      ? 'Copié'
+                      : 'Copied'
+                    : onlineRoom.code}
+                </span>
+              </button>
+              <button
+                type="button"
                 onClick={handleToggleMic}
                 aria-label={micEnabled ? t.micOn : t.micOff}
                 className={`min-h-[40px] px-2.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1 transition-all ${
@@ -3722,13 +3596,12 @@ export default function App() {
           <button
             type="button"
             onClick={() => {
-              ambientAudio.unlock();
               sound.phoneClick();
               setPhoneOpen((o) => !o);
             }}
             aria-label={t.phoneApp}
             className={`min-h-[40px] px-2.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors ${
-              phoneOpen || musicPlaying
+              phoneOpen
                 ? 'bg-[#121212] text-[#1DB954] border-[#1DB954]/60'
                 : 'bg-slate-50 text-slate-800 border-slate-200'
             }`}
@@ -3788,35 +3661,23 @@ export default function App() {
           </button>
           <button
             type="button"
-            onClick={handleToggleLaughterMute}
+            onClick={handleToggleSfxMute}
             aria-label={
-              laughterMuted
+              sfxMuted
                 ? language === 'ar'
-                  ? 'تفعيل صوت الضحك'
+                  ? 'تفعيل المؤثرات الصوتية'
                   : language === 'fr'
-                  ? 'Activer les rires'
-                  : 'Unmute Laughter'
+                  ? 'Activer les effets'
+                  : 'Unmute Sound Effects'
                 : language === 'ar'
-                ? 'كتم صوت الضحك'
+                ? 'كتم المؤثرات الصوتية'
                 : language === 'fr'
-                ? 'Couper les rires'
-                : 'Mute Laughter'
+                ? 'Couper les effets'
+                : 'Mute Sound Effects'
             }
-            title={
-              laughterMuted
-                ? language === 'ar'
-                  ? 'الضحك مكتوم'
-                  : language === 'fr'
-                  ? 'Rires coupés'
-                  : 'Laughter muted'
-                : language === 'ar'
-                ? 'صوت الضحك مفعّل'
-                : language === 'fr'
-                ? 'Rires activés'
-                : 'Laughter active'
-            }
+            title={t.sfxVolume}
             className={`min-w-[40px] min-h-[40px] rounded-xl border flex items-center justify-center transition-colors ${
-              laughterMuted || muted
+              sfxMuted || muted
                 ? 'bg-slate-50 text-slate-400 border-slate-200'
                 : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
             }`}
@@ -3853,7 +3714,7 @@ export default function App() {
             timeOfDayMode={timeOfDayMode}
             graphicsQuality={graphicsQuality}
             isPhoneOpen={phoneOpen}
-            isMusicPlaying={musicPlaying || spotifyEmbedActive}
+            isMusicPlaying={false}
             reactionBubble={reactionBubble}
             activeAnimOverrides={activeAnimOverrides}
             particleEvent={particleEvent}
@@ -3865,16 +3726,12 @@ export default function App() {
             onEnvironmentChange={handleEnvironmentChange}
             activeEncounter={activeSquareEncounter}
             encounterConfig={activeEncounterConfig}
-            npcSpeaking={npcSpeaking}
-            npcVoiceMode={npcVoiceMode}
             onEncounterTapProp={handleEncounterTapProp}
             onEncounterAnswerRiddle={handleEncounterAnswerRiddle}
             onEncounterJailLocked={handleEncounterJailLocked}
             onEncounterPayBail={handleEncounterPayBail}
             onEncounterUseJailCard={handleEncounterUseJailCard}
             onEncounterClose={handleCloseEncounter}
-            onReplayNpcVoice={handleReplayNpcVoice}
-            onToggleNpcVoiceMode={handleToggleNpcVoiceMode}
             winnerId={game.winnerId}
           />
         </section>
@@ -4086,14 +3943,13 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => {
-                    ambientAudio.unlock();
                     sound.phoneClick();
                     setPhoneOpen((o) => !o);
                   }}
                   className="min-h-[44px] px-2.5 rounded-xl bg-[#121212] hover:bg-[#1e1e24] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors"
                 >
-                  <Music2 className="w-4 h-4 text-[#1DB954]" />
-                  <span className="truncate">{t.spotifyTitle}</span>
+                  <Smartphone className="w-4 h-4 text-[#1DB954]" />
+                  <span className="truncate">{t.phoneApp}</span>
                 </button>
               </div>
             </div>
@@ -4127,19 +3983,6 @@ export default function App() {
               ))}
             </div>
           </div>
-
-          {/* Carthage-Bot Interactive Companion HUD */}
-          <CompanionRobotHud
-            language={language}
-            muted={muted}
-            sfxVolume={sfxVolume}
-            message={robotMessage}
-            onChangeMessage={setRobotMessage}
-            onOpenActivities={() => {
-              setActiveActivityTab('camel');
-              setActivitiesOpen(true);
-            }}
-          />
 
           {/* Live Multiplayer Voice Chat & Room Chat Controls */}
           {onlineRoom && (
@@ -4191,92 +4034,6 @@ export default function App() {
               />
             </div>
           )}
-
-          {/* Live Spotify Mini-Player Bar (listen & seek without blocking gameplay) */}
-          <div className="bg-[#121212] text-white rounded-2xl border border-slate-800 px-3 py-2 space-y-1.5 shadow-sm">
-            <div className="flex items-center gap-2.5">
-              {activeTrack.coverUrl ? (
-                <img
-                  src={activeTrack.coverUrl}
-                  alt={activeTrack.album}
-                  className="w-9 h-9 rounded-lg object-cover shrink-0"
-                />
-              ) : (
-                <div
-                  className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                  style={{
-                    background: `linear-gradient(135deg, ${activeTrack.coverColorA}, ${activeTrack.coverColorB})`,
-                  }}
-                >
-                  <Music2 className="w-4 h-4 text-white" />
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  ambientAudio.unlock();
-                  sound.phoneClick();
-                  setPhoneOpen(true);
-                }}
-                className="min-w-0 flex-1 text-left"
-              >
-                <p className="text-xs font-extrabold truncate">{activeTrack.title}</p>
-                <p className="text-[10px] text-slate-400 truncate">
-                  {activeTrack.artist} ·{' '}
-                  <span className="text-[#1DB954]">
-                    {spotifyDeviceId && activeTrack.spotifyUri ? 'Spotify Premium' : t.phoneApp}
-                  </span>
-                </p>
-              </button>
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    sound.phoneClick();
-                    handleStepTrack(-1);
-                  }}
-                  aria-label="Previous"
-                  className="w-7 h-7 rounded-full hover:bg-white/10 text-slate-200 flex items-center justify-center"
-                >
-                  <SkipBack className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sound.phoneClick();
-                    handleToggleMusic();
-                  }}
-                  aria-label={musicPlaying ? 'Pause' : 'Play'}
-                  className="w-8 h-8 rounded-full bg-[#1DB954] hover:bg-[#1ed760] text-black flex items-center justify-center"
-                >
-                  {musicPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sound.phoneClick();
-                    handleStepTrack(1);
-                  }}
-                  aria-label="Next"
-                  className="w-7 h-7 rounded-full hover:bg-white/10 text-slate-200 flex items-center justify-center"
-                >
-                  <SkipForward className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-            {(Boolean(activeTrack.spotifyUri && spotifyDeviceId) || Boolean(activeTrack.previewUrl)) &&
-              trackDurationSec > 0 && (
-                <input
-                  type="range"
-                  min={0}
-                  max={Math.max(1, Math.floor(trackDurationSec))}
-                  value={Math.min(Math.floor(trackCurrentSec), Math.floor(trackDurationSec))}
-                  onChange={(e) => handleSeekTrack(Number(e.target.value))}
-                  aria-label="Seek track"
-                  className="w-full accent-[#1DB954] h-1 bg-slate-700 rounded-lg cursor-pointer block"
-                />
-              )}
-          </div>
 
           {/* Desktop Player Roster */}
           <div className="hidden lg:grid grid-cols-2 gap-2.5">
@@ -4512,7 +4269,7 @@ export default function App() {
             </div>
 
             <div className="flex flex-col items-center gap-2 relative z-10">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 text-xs font-extrabold">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-400/20 border border-amber-300/50 text-amber-200 text-xs font-extrabold whitespace-nowrap">
                 <Trophy className="w-3.5 h-3.5 text-amber-300" />
                 <span>
                   {language === 'ar'
@@ -4605,7 +4362,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Non-blocking Realistic In-Game Smartphone (Spotify, Weather & Graphics Settings) */}
+      {/* Non-blocking In-Game Smartphone (Weather & Graphics Settings) */}
       <SmartphoneOverlay
         open={phoneOpen}
         language={language}
@@ -4617,9 +4374,9 @@ export default function App() {
         graphicsQuality={graphicsQuality}
         muted={muted}
         musicVolume={musicVolume}
-        ambientVolume={ambientVolume}
         sfxVolume={sfxVolume}
-        isPlaying={musicPlaying}
+        sfxMuted={sfxMuted}
+        isPlaying={false}
         activeTrack={activeTrack}
         featuredHits={featuredHits}
         localTracks={localTracks}
@@ -4643,14 +4400,8 @@ export default function App() {
         onChangeGraphicsQuality={setGraphicsQuality}
         onToggleMute={handleToggleMute}
         onChangeMusicVolume={setMusicVolume}
-        onChangeAmbientVolume={setAmbientVolume}
-        onChangeSfxVolume={setSfxVolume}
-        laughterVolume={laughterVolume}
-        laughterMuted={laughterMuted}
-        onChangeLaughterVolume={handleChangeLaughterVolume}
-        onToggleLaughterMute={handleToggleLaughterMute}
-        npcVoiceMode={npcVoiceMode}
-        onChangeNpcVoiceMode={setNpcVoiceMode}
+        onChangeSfxVolume={handleChangeSfxVolume}
+        onToggleSfxMute={handleToggleSfxMute}
       />
 
       <RewardsHubModal
@@ -4730,26 +4481,23 @@ export default function App() {
         open={settingsOpen}
         language={language}
         muted={muted}
+        musicPlaying={musicPlaying}
         musicVolume={musicVolume}
         voiceVolume={voiceVolume}
-        ambientVolume={ambientVolume}
         sfxVolume={sfxVolume}
-        laughterVolume={laughterVolume}
-        laughterMuted={laughterMuted}
+        sfxMuted={sfxMuted}
         pushToTalk={pushToTalk}
         graphicsQuality={graphicsQuality}
         weatherMode={weatherMode}
         timeOfDayMode={timeOfDayMode}
-        npcVoiceMode={npcVoiceMode}
         onClose={() => setSettingsOpen(false)}
         onChangeLanguage={setLanguage}
         onToggleMute={handleToggleMute}
+        onToggleMusic={handleToggleMusic}
         onChangeMusicVolume={setMusicVolume}
         onChangeVoiceVolume={handleChangeVoiceVolume}
-        onChangeAmbientVolume={setAmbientVolume}
-        onChangeSfxVolume={setSfxVolume}
-        onChangeLaughterVolume={handleChangeLaughterVolume}
-        onToggleLaughterMute={handleToggleLaughterMute}
+        onChangeSfxVolume={handleChangeSfxVolume}
+        onToggleSfxMute={handleToggleSfxMute}
         onTogglePushToTalk={handleTogglePushToTalk}
         onOpenMicSetup={() => {
           setSettingsOpen(false);
@@ -4758,7 +4506,6 @@ export default function App() {
         onChangeGraphicsQuality={setGraphicsQuality}
         onChangeWeatherMode={setWeatherMode}
         onChangeTimeOfDayMode={setTimeOfDayMode}
-        onChangeNpcVoiceMode={setNpcVoiceMode}
       />
 
       <MatchRewardsModal

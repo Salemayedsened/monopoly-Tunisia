@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { Music2, Play, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import React, { useState } from 'react';
+import { Music2, Play, Volume2, VolumeX } from 'lucide-react';
 import { WELCOME_GREETING } from '../data/tunisianSystems';
 import type { Language } from '../types/game';
-import { speakRobotText, stopNpcSpeech } from '../utils/npcVoice';
+import { backgroundMusic } from '../utils/backgroundMusic';
+import { laughterPlayer } from '../utils/laughterPlayer';
 import { sound } from '../utils/sound';
 
 interface WelcomeSplashProps {
@@ -19,45 +20,41 @@ const SPLASH_UI: Record<
   {
     subtitle: string;
     enterBtn: string;
-    playGreeting: string;
-    voiceActive: string;
+    musicTag: string;
     highlights: string[];
   }
 > = {
   ar: {
-    subtitle: 'المدن التونسية · قرطاج بوت التونسي · النافورة والعلم · اللعب الجماعي',
+    subtitle: 'المدن التونسية · ساحة النافورة والعالم المائي · اللعب الجماعي المباشر',
     enterBtn: 'ابدأ المغامرة التونسية',
-    playGreeting: 'اسمع ترحيب قرطاج بوت',
-    voiceActive: 'قرطاج بوت التونسي جاهز للترحيب والفدلكة',
+    musicTag: 'موسيقى ترحيبية ومؤثرات تونسية أصيلة',
     highlights: [
-      'ساحة النافورة والبط والعلم التونسي',
+      'عالم مائي تونسي بالبط والإوز والجسور',
       'حنبعل فوق الفيل الإفريقي المهيب',
-      'روبوت تونسي مرح يتفاعل بالصوت',
-      'دردشة صوتية جماعية أونلاين',
+      'غرف خاصة ودعوة الأصدقاء أونلاين',
+      'مؤثرات تونسية مرحة داخل اللعب',
     ],
   },
   fr: {
-    subtitle: 'Villes de Tunisie · Carthage-Bot Tunisien · Place Royale · Multijoueur',
+    subtitle: 'Villes de Tunisie · Bassin & Monuments · Multijoueur en Direct',
     enterBtn: 'Entrer dans Monopoly Tunisia',
-    playGreeting: 'Écouter Carthage-Bot',
-    voiceActive: 'Carthage-Bot Tunisien prêt à animer la partie',
+    musicTag: 'Musique d’accueil & effets sonores tunisiens',
     highlights: [
-      'Grande fontaine, canards & drapeau 🇹🇳',
+      'Monde aquatique : canards, oies & ponts',
       'Hannibal sur son éléphant africain',
-      'Robot tunisien drôle & expressif',
-      'Chat vocal en ligne entre amis',
+      'Salons privés & invitation d’amis en ligne',
+      'Effets sonores tunisiens en partie',
     ],
   },
   en: {
-    subtitle: 'Tunisian Cities · Playful Carthage-Bot · Plaza & Flag · Live Multiplayer',
+    subtitle: 'Tunisian Cities · Floating Water Plaza · Real-Time Multiplayer',
     enterBtn: 'Enter Monopoly Tunisia',
-    playGreeting: 'Hear Carthage-Bot Welcome',
-    voiceActive: 'Playful Tunisian Carthage-Bot ready to host',
+    musicTag: 'Original intro music & Tunisian sound effects',
     highlights: [
-      'Grand fountain, swimming ducks & 🇹🇳 flag',
+      'Water plaza with ducks, geese & boats',
       'Hannibal riding a giant African elephant',
-      'Funny Tunisian companion robot',
-      'Real-time multiplayer voice chat',
+      'Private rooms & invite friends online',
+      'Authentic Tunisian sound effects in-game',
     ],
   },
 };
@@ -71,49 +68,20 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
   onEnterGame,
 }) => {
   const ui = SPLASH_UI[language];
-  const [speakingGreeting, setSpeakingGreeting] = useState(false);
   const [enteredOnce, setEnteredOnce] = useState(false);
-
-  useEffect(() => {
-    return () => {
-      stopNpcSpeech();
-    };
-  }, []);
 
   if (!open) return null;
 
-  const handlePlayWelcomeAudio = () => {
-    if (!muted) {
-      sound.welcomeTunisianFanfare();
-    }
-    speakRobotText({
-      text: WELCOME_GREETING.text[language],
-      lang: language,
-      emotion: 'excitement',
-      muted,
-      volume: 0.95,
-      onStart: () => setSpeakingGreeting(true),
-      onEnd: () => setSpeakingGreeting(false),
-    });
-  };
-
   const handleEnter = () => {
     setEnteredOnce(true);
+    backgroundMusic.unlock();
+    laughterPlayer.unlock();
     if (!muted) {
       sound.welcomeTunisianFanfare();
     }
-    speakRobotText({
-      text: WELCOME_GREETING.text[language],
-      lang: language,
-      emotion: 'excitement',
-      muted,
-      volume: 0.95,
-      onStart: () => setSpeakingGreeting(true),
-      onEnd: () => setSpeakingGreeting(false),
-    });
     window.setTimeout(() => {
       onEnterGame();
-    }, 450);
+    }, 260);
   };
 
   return (
@@ -182,17 +150,12 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
           </div>
         </div>
 
-        <div className="rounded-2xl bg-slate-900/90 border border-white/10 p-4 sm:p-5 space-y-3">
+        <div className="rounded-2xl bg-slate-900/90 border border-white/10 p-4 sm:p-5 space-y-2.5">
           <div className="flex items-center justify-between gap-2 text-xs text-slate-300">
             <span className="inline-flex items-center gap-1.5 font-semibold text-amber-300">
               <Music2 className="w-4 h-4" />
-              {ui.voiceActive}
+              {ui.musicTag}
             </span>
-            {speakingGreeting && (
-              <span className="inline-flex items-center gap-1 text-emerald-400 font-bold">
-                <Sparkles className="w-3.5 h-3.5" /> Live
-              </span>
-            )}
           </div>
 
           <p dir="rtl" className="text-base sm:text-lg font-extrabold text-white leading-relaxed">
@@ -203,17 +166,6 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
               {WELCOME_GREETING.text[language]}
             </p>
           )}
-
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <button
-              type="button"
-              onClick={handlePlayWelcomeAudio}
-              className="min-h-[42px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-xs font-bold text-amber-200 inline-flex items-center gap-2 whitespace-nowrap shrink-0"
-            >
-              <Volume2 className="w-4 h-4" />
-              <span>{ui.playGreeting}</span>
-            </button>
-          </div>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-xs text-slate-200 font-semibold border-t border-b border-white/10 py-3">
@@ -228,7 +180,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
           type="button"
           onClick={handleEnter}
           disabled={enteredOnce}
-          className="w-full min-h-[54px] px-6 py-3 rounded-2xl bg-gradient-to-r from-[#C8102E] to-[#C58B2A] hover:brightness-110 active:scale-[0.99] transition-all text-white font-display font-extrabold text-base sm:text-lg inline-flex items-center justify-center gap-2.5 shadow-xl"
+          className="w-full min-h-[54px] px-6 py-3 rounded-2xl bg-gradient-to-r from-[#C8102E] to-[#C58B2A] hover:brightness-110 active:scale-[0.99] transition-all text-white font-display font-extrabold text-base sm:text-lg inline-flex items-center justify-center gap-2.5 shadow-xl whitespace-nowrap"
         >
           <Play className="w-5 h-5 fill-current" />
           <span>{ui.enterBtn}</span>

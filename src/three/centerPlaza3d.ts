@@ -560,36 +560,40 @@ export function createCenterPlaza3D(maxAnisotropy: number): CenterPlaza3DControl
   });
 
   // =========================================================================
-  // 2. DECORATIVE TUNISIAN KILIM CARPET RUNNER TOWARD FRONT ARENA
+  // 2. STEPPING STONES & TUNISIAN WATER FANTASY LAGOON + CENTRAL FOUNTAIN
+  //    Lagoon centered at (0, BOARD_TOP_Y, -2.85), elliptical (rx=3.05, rz=1.32)
   // =========================================================================
+  const lagoonCenterZ = -2.85;
+  const lagoonGroup = new THREE.Group();
+  lagoonGroup.position.set(0, BOARD_TOP_Y, lagoonCenterZ);
+  group.add(lagoonGroup);
+
   const runnerMat = track(
     new THREE.MeshStandardMaterial({ map: zelligeTex, roughness: 0.72, metalness: 0.06 })
   );
-  const northRunner = new THREE.Mesh(track(new THREE.BoxGeometry(1.1, 0.02, 1.4)), runnerMat);
-  northRunner.position.set(0, BOARD_TOP_Y + 0.01, -1.55);
-  northRunner.receiveShadow = true;
-  group.add(northRunner);
+  const steppingPath = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 0.02, 0.34)), runnerMat);
+  steppingPath.position.set(0, BOARD_TOP_Y + 0.01, -1.46);
+  steppingPath.receiveShadow = true;
+  group.add(steppingPath);
 
-  // =========================================================================
-  // 3. GRAND TUNISIAN ZELLIGE FOUNTAIN + ANIMATED WATER + SWIMMING DUCKS
-  //    (Positioned in North Plaza at z = -2.95, clear of Promenade R = 4.95!)
-  // =========================================================================
-  const fCenter = new THREE.Vector3(0, BOARD_TOP_Y, -2.95);
-  const fountainGroup = new THREE.Group();
-  fountainGroup.position.copy(fCenter);
-  fountainGroup.scale.setScalar(0.84);
-  group.add(fountainGroup);
-
+  // Crystal-blue water & luminous ripple materials
   const waterMat = track(
     new THREE.MeshStandardMaterial({
       color: 0x0ea5e9,
-      emissive: 0x0369a1,
-      emissiveIntensity: 0.25,
-      roughness: 0.05,
-      metalness: 0.45,
-      envMapIntensity: 1.6,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.32,
+      roughness: 0.06,
+      metalness: 0.48,
+      envMapIntensity: 1.65,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.88,
+    })
+  );
+  const deepPoolFloorMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x0369a1,
+      roughness: 0.4,
+      metalness: 0.1,
     })
   );
   const foamMat = track(
@@ -602,90 +606,153 @@ export function createCenterPlaza3D(maxAnisotropy: number): CenterPlaza3DControl
     })
   );
 
-  const stepBase = new THREE.Mesh(track(new THREE.CylinderGeometry(1.36, 1.46, 0.1, 16)), marbleMat);
-  stepBase.position.y = 0.05;
+  // Lagoon Marble Coping & Zellige Basin Wall (elliptical scale x=3.05, z=1.32)
+  const lagoonOuterMarble = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(1.045, 1.065, 0.14, 48)),
+    marbleMat
+  );
+  lagoonOuterMarble.scale.set(3.05, 1, 1.32);
+  lagoonOuterMarble.position.y = 0.07;
+  lagoonOuterMarble.receiveShadow = true;
+  lagoonOuterMarble.castShadow = true;
+
+  const lagoonZelligeRim = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(1.01, 1.03, 0.22, 48, 1, true)),
+    zelligeMat
+  );
+  lagoonZelligeRim.scale.set(3.05, 1, 1.32);
+  lagoonZelligeRim.position.y = 0.13;
+
+  const lagoonFloor = new THREE.Mesh(track(new THREE.CircleGeometry(0.99, 44)), deepPoolFloorMat);
+  lagoonFloor.rotation.x = -Math.PI / 2;
+  lagoonFloor.scale.set(3.05, 1.32, 1);
+  lagoonFloor.position.y = 0.035;
+  lagoonFloor.receiveShadow = true;
+
+  const lagoonWater = new THREE.Mesh(track(new THREE.CircleGeometry(0.985, 48)), waterMat);
+  lagoonWater.rotation.x = -Math.PI / 2;
+  lagoonWater.scale.set(3.05, 1.32, 1);
+  lagoonWater.position.y = 0.16;
+  lagoonWater.receiveShadow = true;
+
+  // Decorative floating lily pads + pink/white water blossoms along lagoon edges
+  const lilyPadMat = track(new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.65 }));
+  const lotusMat = track(new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.4 }));
+  const lilyPadGeo = track(new THREE.CylinderGeometry(0.11, 0.11, 0.014, 12, 1, false, 0.25, Math.PI * 1.8));
+  const lotusGeo = track(new THREE.ConeGeometry(0.048, 0.06, 6));
+  const lilyPads: { mesh: THREE.Group; baseY: number; phase: number }[] = [];
+  [
+    [-1.45, -0.78],
+    [-1.12, 0.72],
+    [1.38, 0.76],
+    [1.15, -0.82],
+    [-2.52, 0.18],
+    [2.54, -0.18],
+  ].forEach(([lx, lz], idx) => {
+    const padGroup = new THREE.Group();
+    const pad = new THREE.Mesh(lilyPadGeo, lilyPadMat);
+    pad.rotation.y = idx * 1.1;
+    padGroup.add(pad);
+    if (idx % 2 === 0) {
+      const lotus = new THREE.Mesh(lotusGeo, lotusMat);
+      lotus.position.y = 0.032;
+      padGroup.add(lotus);
+    }
+    padGroup.position.set(lx, 0.168, lz);
+    lagoonGroup.add(padGroup);
+    lilyPads.push({ mesh: padGroup, baseY: 0.168, phase: idx * 1.3 });
+  });
+
+  // Expanding concentric water ripples
+  const rippleGeo = track(new THREE.RingGeometry(0.2, 0.26, 28));
+  const ripple1 = new THREE.Mesh(rippleGeo, foamMat);
+  ripple1.rotation.x = -Math.PI / 2;
+  ripple1.position.y = 0.172;
+  const ripple2 = new THREE.Mesh(rippleGeo, foamMat);
+  ripple2.rotation.x = -Math.PI / 2;
+  ripple2.position.y = 0.172;
+
+  lagoonGroup.add(lagoonOuterMarble, lagoonZelligeRim, lagoonFloor, lagoonWater, ripple1, ripple2);
+
+  // =========================================================================
+  // 2B. GRAND ANIMATED ZELLIGE FOUNTAIN ON CENTRAL LAGOON ISLAND
+  // =========================================================================
+  const fountainGroup = new THREE.Group();
+  fountainGroup.scale.setScalar(0.62);
+  fountainGroup.position.y = 0.03;
+  lagoonGroup.add(fountainGroup);
+
+  const stepBase = new THREE.Mesh(track(new THREE.CylinderGeometry(1.18, 1.28, 0.18, 18)), marbleMat);
+  stepBase.position.y = 0.09;
   stepBase.receiveShadow = true;
   stepBase.castShadow = true;
 
-  const basinWall = new THREE.Mesh(track(new THREE.CylinderGeometry(1.26, 1.3, 0.32, 16)), zelligeMat);
-  basinWall.position.y = 0.24;
+  const basinWall = new THREE.Mesh(track(new THREE.CylinderGeometry(0.96, 1.04, 0.34, 18)), zelligeMat);
+  basinWall.position.y = 0.32;
   basinWall.castShadow = true;
   basinWall.receiveShadow = true;
 
-  const basinRim = new THREE.Mesh(track(new THREE.TorusGeometry(1.22, 0.075, 10, 24)), marbleMat);
+  const basinRim = new THREE.Mesh(track(new THREE.TorusGeometry(0.94, 0.07, 10, 24)), marbleMat);
   basinRim.rotation.x = Math.PI / 2;
-  basinRim.position.y = 0.41;
+  basinRim.position.y = 0.5;
   basinRim.castShadow = true;
 
-  const poolFloorMat = track(new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.45 }));
-  const poolFloor = new THREE.Mesh(track(new THREE.CircleGeometry(1.18, 24)), poolFloorMat);
-  poolFloor.rotation.x = -Math.PI / 2;
-  poolFloor.position.y = 0.15;
-
-  const waterGeo = track(new THREE.CircleGeometry(1.17, 28));
-  const waterMesh = new THREE.Mesh(waterGeo, waterMat);
-  waterMesh.rotation.x = -Math.PI / 2;
-  waterMesh.position.y = 0.33;
-  waterMesh.receiveShadow = true;
-
-  const rippleGeo = track(new THREE.RingGeometry(0.18, 0.24, 24));
-  const ripple1 = new THREE.Mesh(rippleGeo, foamMat);
-  ripple1.rotation.x = -Math.PI / 2;
-  ripple1.position.y = 0.342;
-  const ripple2 = new THREE.Mesh(rippleGeo, foamMat);
-  ripple2.rotation.x = -Math.PI / 2;
-  ripple2.position.y = 0.342;
-
-  const midPillar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.18, 0.28, 0.65, 12)), marbleMat);
-  midPillar.position.y = 0.48;
+  const midPillar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.18, 0.28, 0.68, 12)), marbleMat);
+  midPillar.position.y = 0.58;
   midPillar.castShadow = true;
 
-  const midBowl = new THREE.Mesh(track(new THREE.CylinderGeometry(0.54, 0.22, 0.18, 16)), marbleMat);
-  midBowl.position.y = 0.8;
+  const midBowl = new THREE.Mesh(track(new THREE.CylinderGeometry(0.56, 0.22, 0.18, 16)), marbleMat);
+  midBowl.position.y = 0.92;
   midBowl.castShadow = true;
 
-  const midWater = new THREE.Mesh(track(new THREE.CircleGeometry(0.48, 18)), waterMat);
+  const midWater = new THREE.Mesh(track(new THREE.CircleGeometry(0.49, 18)), waterMat);
   midWater.rotation.x = -Math.PI / 2;
-  midWater.position.y = 0.895;
+  midWater.position.y = 1.015;
 
-  const topPillar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.1, 0.14, 0.46, 10)), brassMat);
-  topPillar.position.y = 1.08;
+  const topPillar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.1, 0.14, 0.48, 10)), brassMat);
+  topPillar.position.y = 1.2;
   topPillar.castShadow = true;
 
   const finial = new THREE.Mesh(track(new THREE.SphereGeometry(0.13, 10, 8)), brassMat);
-  finial.position.y = 1.34;
+  finial.position.y = 1.46;
 
   const jetCoreMat = track(
     new THREE.MeshBasicMaterial({
       color: 0xe0f2fe,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.78,
     })
   );
-  const jetCore = new THREE.Mesh(track(new THREE.CylinderGeometry(0.03, 0.06, 0.45, 8)), jetCoreMat);
-  jetCore.position.y = 1.56;
+  const jetCore = new THREE.Mesh(track(new THREE.CylinderGeometry(0.035, 0.065, 0.52, 8)), jetCoreMat);
+  jetCore.position.y = 1.72;
 
-  const fountainGlow = new THREE.PointLight(0x38bdf8, 0.9, 5.4, 1.8);
-  fountainGlow.position.set(0, 0.65, 0);
+  // Two side fountain spouts flanking the central island
+  const sideJetGeo = track(new THREE.CylinderGeometry(0.018, 0.034, 0.34, 7));
+  const sideJetL = new THREE.Mesh(sideJetGeo, jetCoreMat);
+  sideJetL.position.set(-0.74, 0.62, 0);
+  const sideJetR = new THREE.Mesh(sideJetGeo, jetCoreMat);
+  sideJetR.position.set(0.74, 0.62, 0);
+
+  const fountainGlow = new THREE.PointLight(0x38bdf8, 1.0, 6.2, 1.6);
+  fountainGlow.position.set(0, 0.85, 0);
 
   fountainGroup.add(
     stepBase,
     basinWall,
     basinRim,
-    poolFloor,
-    waterMesh,
-    ripple1,
-    ripple2,
     midPillar,
     midBowl,
     midWater,
     topPillar,
     finial,
     jetCore,
+    sideJetL,
+    sideJetR,
     fountainGlow
   );
 
-  const dropCount = 72;
+  // Sparkling fountain droplets (central spire + side fountain arcs)
+  const dropCount = 96;
   const dropPos = new Float32Array(dropCount * 3);
   const dropPhase = new Float32Array(dropCount);
   const dropAngle = new Float32Array(dropCount);
@@ -693,7 +760,7 @@ export function createCenterPlaza3D(maxAnisotropy: number): CenterPlaza3DControl
   for (let i = 0; i < dropCount; i++) {
     dropPhase[i] = Math.random();
     dropAngle[i] = (i / dropCount) * Math.PI * 2 + Math.random() * 0.35;
-    dropTier[i] = i % 3 === 0 ? 1 : 0;
+    dropTier[i] = i % 4 === 0 ? 1 : i % 4 === 1 ? 2 : 0;
   }
   const dropGeo = track(new THREE.BufferGeometry());
   dropGeo.setAttribute('position', new THREE.BufferAttribute(dropPos, 3));
@@ -706,39 +773,184 @@ export function createCenterPlaza3D(maxAnisotropy: number): CenterPlaza3DControl
       size: 0.14,
       map: dropTex,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.88,
       depthWrite: false,
     })
   );
   const dropPoints = new THREE.Points(dropGeo, dropMat);
   fountainGroup.add(dropPoints);
 
-  // Swimming Ducks inside the Fountain
-  const duckCreamMat = track(new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.55 }));
-  const duckMallardMat = track(new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.42 }));
-  const duckBrownMat = track(new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.58 }));
-  const duckBeakMat = track(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35 }));
-  const duckEyeMat = track(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25 }));
+  // =========================================================================
+  // 2C. TWO ARCHED TUNISIAN STONE & ZELLIGE BRIDGES ACROSS THE LAGOON
+  // =========================================================================
+  const bridgeStoneMat = track(new THREE.MeshStandardMaterial({ color: 0xf5ebd6, roughness: 0.55 }));
+  const bridgePlankMat = track(new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.72 }));
+  const bridgeArchMat = track(new THREE.MeshStandardMaterial({ map: zelligeTex, roughness: 0.42 }));
 
-  const duckBodyGeo = track(new THREE.SphereGeometry(0.11, 10, 8));
-  const duckHeadGeo = track(new THREE.SphereGeometry(0.062, 10, 8));
-  const duckBeakGeo = track(new THREE.ConeGeometry(0.025, 0.065, 6));
-  const duckTailGeo = track(new THREE.ConeGeometry(0.04, 0.09, 5));
-  const duckWingGeo = track(new THREE.SphereGeometry(0.068, 8, 6));
-  const duckEyeGeo = track(new THREE.SphereGeometry(0.012, 6, 6));
+  const plankGeo = track(new THREE.BoxGeometry(0.46, 0.045, 0.24));
+  const postGeo = track(new THREE.CylinderGeometry(0.02, 0.025, 0.24, 6));
+  const finialPostGeo = track(new THREE.SphereGeometry(0.036, 7, 6));
+  const railGeo = track(new THREE.CylinderGeometry(0.015, 0.015, 2.05, 8));
 
-  interface SwimmingDuck {
+  const buildArchedBridge = (bx: number) => {
+    const bGroup = new THREE.Group();
+    const steps = 9;
+    const span = 1.95;
+    for (let s = 0; s < steps; s++) {
+      const t = s / (steps - 1); // 0..1
+      const z = (t - 0.5) * span;
+      const arcY = 0.22 + Math.sin(t * Math.PI) * 0.36;
+      const tilt = Math.cos(t * Math.PI) * 0.48;
+
+      const plank = new THREE.Mesh(plankGeo, s % 2 === 0 ? bridgePlankMat : bridgeStoneMat);
+      plank.position.set(0, arcY, z);
+      plank.rotation.x = tilt;
+      plank.castShadow = true;
+      plank.receiveShadow = true;
+      bGroup.add(plank);
+
+      if (s % 2 === 0) {
+        for (const side of [-0.21, 0.21]) {
+          const post = new THREE.Mesh(postGeo, bridgeArchMat);
+          post.position.set(side, arcY + 0.12, z);
+          post.castShadow = true;
+          const cap = new THREE.Mesh(finialPostGeo, brassMat);
+          cap.position.set(side, arcY + 0.25, z);
+          bGroup.add(post, cap);
+        }
+      }
+    }
+    // Curved side handrails & under-arch stone ribs
+    for (const side of [-0.21, 0.21]) {
+      const rail = new THREE.Mesh(railGeo, brassMat);
+      rail.rotation.x = Math.PI / 2;
+      rail.position.set(side, 0.62, 0);
+      bGroup.add(rail);
+    }
+    const abutmentGeo = track(new THREE.BoxGeometry(0.54, 0.26, 0.22));
+    for (const az of [-span * 0.52, span * 0.52]) {
+      const ab = new THREE.Mesh(abutmentGeo, zelligeMat);
+      ab.position.set(0, 0.14, az);
+      ab.castShadow = true;
+      bGroup.add(ab);
+    }
+    bGroup.position.set(bx, 0, 0);
+    lagoonGroup.add(bGroup);
+  };
+
+  buildArchedBridge(-2.06);
+  buildArchedBridge(2.06);
+
+  // =========================================================================
+  // 2D. MINIATURE TUNISIAN FELUCCA SAILBOATS GLIDING IN OPEN WATER
+  // =========================================================================
+  const boatHullMat = track(new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.62 }));
+  const boatTrimMat = track(new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.45 }));
+  const sailWhiteMat = track(
+    new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.5, side: THREE.DoubleSide })
+  );
+  const sailRedMat = track(
+    new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.48, side: THREE.DoubleSide })
+  );
+
+  const boatHullGeo = track(new THREE.CylinderGeometry(0.06, 0.11, 0.34, 8));
+  const boatMastGeo = track(new THREE.CylinderGeometry(0.012, 0.016, 0.46, 6));
+  const boatSailShape = new THREE.Shape();
+  boatSailShape.moveTo(0, 0);
+  boatSailShape.lineTo(0.28, 0.04);
+  boatSailShape.lineTo(0.02, 0.38);
+  boatSailShape.closePath();
+  const boatSailGeo = track(new THREE.ShapeGeometry(boatSailShape));
+
+  interface GlidingBoat {
     root: THREE.Group;
-    head: THREE.Group;
-    leftWing: THREE.Mesh;
-    rightWing: THREE.Mesh;
-    orbitRadius: number;
+    sail: THREE.Mesh;
+    rx: number;
+    rz: number;
     speed: number;
     phase: number;
     dir: 1 | -1;
   }
 
-  const ducks: SwimmingDuck[] = [];
+  const boats: GlidingBoat[] = [];
+  [
+    { rx: 1.42, rz: 0.88, speed: 0.38, phase: 0.4, dir: 1 as const, redSail: false },
+    { rx: 1.28, rz: 0.78, speed: 0.32, phase: Math.PI + 0.6, dir: -1 as const, redSail: true },
+  ].forEach((cfg, idx) => {
+    const bRoot = new THREE.Group();
+    const hull = new THREE.Mesh(boatHullGeo, boatHullMat);
+    hull.rotation.x = Math.PI / 2;
+    hull.scale.set(1.1, 1.0, 0.52);
+    hull.position.y = 0.03;
+    hull.castShadow = true;
+
+    const prow = new THREE.Mesh(track(new THREE.ConeGeometry(0.058, 0.14, 6)), boatTrimMat);
+    prow.rotation.x = Math.PI / 2;
+    prow.position.set(0, 0.045, 0.21);
+
+    const bench = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.025, 0.06)), boatTrimMat);
+    bench.position.set(0, 0.06, -0.02);
+
+    const mast = new THREE.Mesh(boatMastGeo, boatTrimMat);
+    mast.position.set(0, 0.25, 0.02);
+    mast.castShadow = true;
+
+    const sail = new THREE.Mesh(boatSailGeo, cfg.redSail ? sailRedMat : sailWhiteMat);
+    sail.position.set(0, 0.09, -0.02);
+    sail.rotation.y = Math.PI / 2;
+    sail.castShadow = true;
+
+    const tinyLantern = new THREE.Mesh(track(new THREE.SphereGeometry(0.022, 6, 5)), lanternGlowMat);
+    tinyLantern.position.set(0, 0.48, 0.02);
+
+    bRoot.add(hull, prow, bench, mast, sail, tinyLantern);
+    bRoot.scale.setScalar(idx === 0 ? 1.02 : 0.92);
+    lagoonGroup.add(bRoot);
+    boats.push({
+      root: bRoot,
+      sail,
+      rx: cfg.rx,
+      rz: cfg.rz,
+      speed: cfg.speed,
+      phase: cfg.phase,
+      dir: cfg.dir,
+    });
+  });
+
+  // =========================================================================
+  // 2E. SWIMMING DUCKS & LONG-NECKED GEESE IN THE CRYSTAL-BLUE LAGOON
+  // =========================================================================
+  const duckCreamMat = track(new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.55 }));
+  const duckMallardMat = track(new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.42 }));
+  const duckBrownMat = track(new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.58 }));
+  const gooseGreyMat = track(new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.55 }));
+  const duckBeakMat = track(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35 }));
+  const gooseBeakMat = track(new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.35 }));
+  const duckEyeMat = track(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25 }));
+
+  const duckBodyGeo = track(new THREE.SphereGeometry(0.095, 10, 8));
+  const duckHeadGeo = track(new THREE.SphereGeometry(0.052, 10, 8));
+  const duckBeakGeo = track(new THREE.ConeGeometry(0.022, 0.055, 6));
+  const duckTailGeo = track(new THREE.ConeGeometry(0.036, 0.08, 5));
+  const duckWingGeo = track(new THREE.SphereGeometry(0.058, 8, 6));
+  const duckEyeGeo = track(new THREE.SphereGeometry(0.011, 6, 6));
+  const gooseNeckGeo = track(new THREE.CylinderGeometry(0.022, 0.032, 0.16, 8));
+
+  interface SwimmingWaterfowl {
+    root: THREE.Group;
+    head: THREE.Group;
+    leftWing: THREE.Mesh;
+    rightWing: THREE.Mesh;
+    rx: number;
+    rz: number;
+    speed: number;
+    phase: number;
+    dir: 1 | -1;
+    isGoose: boolean;
+  }
+
+  const ducks: SwimmingWaterfowl[] = [];
+  // 3 Ducks circling near the central fountain & open water
   for (let i = 0; i < 3; i++) {
     const duckRoot = new THREE.Group();
     const isMallard = i === 0;
@@ -746,52 +958,109 @@ export function createCenterPlaza3D(maxAnisotropy: number): CenterPlaza3DControl
 
     const body = new THREE.Mesh(duckBodyGeo, bodyMat);
     body.scale.set(0.85, 0.72, 1.32);
-    body.position.y = 0.02;
+    body.position.y = 0.018;
     body.castShadow = true;
 
     const tail = new THREE.Mesh(duckTailGeo, bodyMat);
     tail.rotation.x = -Math.PI * 0.36;
-    tail.position.set(0, 0.055, -0.13);
+    tail.position.set(0, 0.048, -0.11);
 
     const headGroup = new THREE.Group();
-    headGroup.position.set(0, 0.1, 0.11);
+    headGroup.position.set(0, 0.085, 0.095);
     const head = new THREE.Mesh(duckHeadGeo, isMallard ? duckMallardMat : bodyMat);
     const beak = new THREE.Mesh(duckBeakGeo, duckBeakMat);
     beak.rotation.x = Math.PI / 2;
     beak.scale.set(1.2, 1, 0.55);
-    beak.position.set(0, -0.01, 0.072);
+    beak.position.set(0, -0.008, 0.064);
     const eyeL = new THREE.Mesh(duckEyeGeo, duckEyeMat);
-    eyeL.position.set(-0.04, 0.018, 0.042);
+    eyeL.position.set(-0.034, 0.015, 0.036);
     const eyeR = new THREE.Mesh(duckEyeGeo, duckEyeMat);
-    eyeR.position.set(0.04, 0.018, 0.042);
+    eyeR.position.set(0.034, 0.015, 0.036);
     headGroup.add(head, beak, eyeL, eyeR);
 
     const leftWing = new THREE.Mesh(duckWingGeo, isMallard ? duckBrownMat : bodyMat);
     leftWing.scale.set(0.35, 0.7, 1.25);
-    leftWing.position.set(-0.085, 0.035, 0);
+    leftWing.position.set(-0.072, 0.03, 0);
     const rightWing = new THREE.Mesh(duckWingGeo, isMallard ? duckBrownMat : bodyMat);
     rightWing.scale.set(0.35, 0.7, 1.25);
-    rightWing.position.set(0.085, 0.035, 0);
+    rightWing.position.set(0.072, 0.03, 0);
 
     duckRoot.add(body, tail, headGroup, leftWing, rightWing);
-    fountainGroup.add(duckRoot);
+    lagoonGroup.add(duckRoot);
     ducks.push({
       root: duckRoot,
       head: headGroup,
       leftWing,
       rightWing,
-      orbitRadius: 0.64 + i * 0.18,
-      speed: 0.55 + i * 0.12,
+      rx: 0.96 + i * 0.14,
+      rz: 0.7 + i * 0.09,
+      speed: 0.52 + i * 0.1,
       phase: i * ((Math.PI * 2) / 3),
       dir: i === 1 ? -1 : 1,
+      isGoose: false,
+    });
+  }
+
+  // 3 Distinct Long-Necked Geese swimming gracefully across the lagoon & under the bridges
+  for (let i = 0; i < 3; i++) {
+    const gooseRoot = new THREE.Group();
+    const gMat = i === 1 ? gooseGreyMat : duckCreamMat;
+
+    const body = new THREE.Mesh(duckBodyGeo, gMat);
+    body.scale.set(1.05, 0.82, 1.55);
+    body.position.y = 0.025;
+    body.castShadow = true;
+
+    const tail = new THREE.Mesh(duckTailGeo, gMat);
+    tail.rotation.x = -Math.PI * 0.34;
+    tail.position.set(0, 0.06, -0.145);
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 0.065, 0.115);
+    const neck = new THREE.Mesh(gooseNeckGeo, gMat);
+    neck.position.set(0, 0.072, 0.015);
+    neck.rotation.x = 0.22;
+    const head = new THREE.Mesh(duckHeadGeo, gMat);
+    head.scale.setScalar(0.9);
+    head.position.set(0, 0.155, 0.038);
+    const beak = new THREE.Mesh(duckBeakGeo, gooseBeakMat);
+    beak.rotation.x = Math.PI / 2;
+    beak.scale.set(1.15, 1.15, 0.6);
+    beak.position.set(0, 0.148, 0.095);
+    const eyeL = new THREE.Mesh(duckEyeGeo, duckEyeMat);
+    eyeL.position.set(-0.03, 0.168, 0.07);
+    const eyeR = new THREE.Mesh(duckEyeGeo, duckEyeMat);
+    eyeR.position.set(0.03, 0.168, 0.07);
+    headGroup.add(neck, head, beak, eyeL, eyeR);
+
+    const leftWing = new THREE.Mesh(duckWingGeo, gMat);
+    leftWing.scale.set(0.4, 0.78, 1.45);
+    leftWing.position.set(-0.092, 0.038, 0);
+    const rightWing = new THREE.Mesh(duckWingGeo, gMat);
+    rightWing.scale.set(0.4, 0.78, 1.45);
+    rightWing.position.set(0.092, 0.038, 0);
+
+    gooseRoot.add(body, tail, headGroup, leftWing, rightWing);
+    lagoonGroup.add(gooseRoot);
+    ducks.push({
+      root: gooseRoot,
+      head: headGroup,
+      leftWing,
+      rightWing,
+      rx: i === 2 ? 1.14 : 2.38,
+      rz: i === 2 ? 0.96 : 0.76,
+      speed: 0.36 + i * 0.08,
+      phase: 0.8 + i * 2.1,
+      dir: i === 0 ? -1 : 1,
+      isGoose: true,
     });
   }
 
   // =========================================================================
-  // 4. TALL ILLUMINATED TUNISIAN FLAG (🇹🇳) NEXT TO THE FOUNTAIN
+  // 4. TALL ILLUMINATED TUNISIAN FLAG (🇹🇳) BESIDE THE FANTASY LAGOON
   // =========================================================================
   const flagGroup = new THREE.Group();
-  flagGroup.position.set(2.25, BOARD_TOP_Y, -2.85);
+  flagGroup.position.set(3.48, BOARD_TOP_Y, -2.35);
   group.add(flagGroup);
 
   const flagBase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.32, 0.4, 0.22, 8)), marbleMat);
@@ -899,7 +1168,7 @@ export function createCenterPlaza3D(maxAnisotropy: number): CenterPlaza3DControl
     group.add(b);
   };
 
-  buildPlazaBench(-2.35, -2.6, Math.PI * 0.68);
+  buildPlazaBench(-3.36, -2.35, Math.PI * 0.62);
   buildPlazaBench(-2.55, 0.35, Math.PI / 2);
   buildPlazaBench(2.55, 0.35, -Math.PI / 2);
   buildPlazaBench(-2.2, 2.3, Math.PI * 0.25);
@@ -928,15 +1197,17 @@ export function createCenterPlaza3D(maxAnisotropy: number): CenterPlaza3DControl
   };
 
   [
-    [-1.9, -3.1],
-    [1.45, -3.55],
+    [-3.18, -1.72],
+    [3.08, -1.62],
     [-2.5, -1.2],
     [2.5, -1.2],
     [-5.65, -4.2],
     [5.65, -4.2],
     [-5.65, 4.2],
     [5.65, 4.2],
-  ].forEach(([px, pz], idx) => buildFlowerPlanter(px, pz, idx < 4 ? 0.95 : 1.18));
+    [-1.42, -1.36],
+    [1.42, -1.36],
+  ].forEach(([px, pz], idx) => buildFlowerPlanter(px, pz, idx < 4 ? 0.9 : idx >= 8 ? 0.82 : 1.18));
 
   // Swaying Plaza Olive Trees & Courtyard Palms in the 4 garden corners (outside Promenade R = 4.95)
   const treeCanopies: { node: THREE.Object3D; phase: number; baseRotZ: number }[] = [];
@@ -998,11 +1269,11 @@ export function createCenterPlaza3D(maxAnisotropy: number): CenterPlaza3DControl
   buildPlazaOliveTree(-5.7, -2.7, 0.88, 3.9);
   buildPlazaOliveTree(5.7, -2.7, 0.88, 4.7);
 
-  // Traditional Standing Brass Tunisian Lamp Posts in Courtyard Corners + Warm Corner Glows
+  // Traditional Standing Brass Tunisian Lamp Posts around the Courtyard + Warm Glows
   const lampPostGeo = track(new THREE.CylinderGeometry(0.04, 0.06, 1.45, 8));
   const cornerLanternCoords: [number, number][] = [
-    [-2.75, -3.55],
-    [2.75, -3.55],
+    [-2.75, -1.42],
+    [2.75, -1.42],
     [-2.75, 2.55],
     [2.75, 2.55],
   ];
@@ -1026,22 +1297,32 @@ export function createCenterPlaza3D(maxAnisotropy: number): CenterPlaza3DControl
   cornerWarmLight2.position.set(2.75, BOARD_TOP_Y + 1.65, 2.55);
   group.add(cornerWarmLight1, cornerWarmLight2);
 
-  // Courtyard Flying Birds circling above the Plaza
+  // Courtyard & High-Sky Flying Birds circling smoothly above the Plaza & Lagoon
   const birdMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 }));
+  const birdDarkMat = track(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 }));
   const birdBodyGeo = track(new THREE.ConeGeometry(0.055, 0.26, 6));
   const birdWingGeo = track(new THREE.BoxGeometry(0.28, 0.018, 0.1));
   const birds: { group: THREE.Group; leftWing: THREE.Mesh; rightWing: THREE.Mesh; phase: number; r: number; h: number }[] = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 7; i++) {
     const bg = new THREE.Group();
-    const bBody = new THREE.Mesh(birdBodyGeo, birdMat);
+    const mat = i % 2 === 0 ? birdMat : birdDarkMat;
+    const bBody = new THREE.Mesh(birdBodyGeo, mat);
     bBody.rotation.x = Math.PI / 2;
-    const lw = new THREE.Mesh(birdWingGeo, birdMat);
+    const lw = new THREE.Mesh(birdWingGeo, mat);
     lw.position.set(-0.14, 0.01, 0);
-    const rw = new THREE.Mesh(birdWingGeo, birdMat);
+    const rw = new THREE.Mesh(birdWingGeo, mat);
     rw.position.set(0.14, 0.01, 0);
     bg.add(bBody, lw, rw);
+    if (i >= 4) bg.scale.setScalar(1.22);
     group.add(bg);
-    birds.push({ group: bg, leftWing: lw, rightWing: rw, phase: i * 1.57, r: 2.75 + i * 0.55, h: 3.45 + (i % 2) * 0.55 });
+    birds.push({
+      group: bg,
+      leftWing: lw,
+      rightWing: rw,
+      phase: i * 0.92,
+      r: 2.55 + (i % 4) * 0.85,
+      h: 3.35 + (i % 3) * 0.85,
+    });
   }
 
   // =========================================================================
@@ -1295,22 +1576,30 @@ export function createCenterPlaza3D(maxAnisotropy: number): CenterPlaza3DControl
     cornerWarmLight1.intensity = (timeOfDay === 'night' ? 1.85 : timeOfDay === 'sunset' ? 1.05 : 0.25) * flickerA;
     cornerWarmLight2.intensity = (timeOfDay === 'night' ? 1.85 : timeOfDay === 'sunset' ? 1.05 : 0.25) * flickerB;
 
-    // 2) Fountain shimmer, ripples & night/sunset aqua glow
-    waterMesh.position.y = 0.33 + Math.sin(elapsed * 3.4) * 0.01;
-    midWater.position.y = 0.895 + Math.cos(elapsed * 3.8) * 0.008;
-    const r1 = (elapsed * 0.65) % 1;
-    const r2 = (elapsed * 0.65 + 0.5) % 1;
-    ripple1.scale.setScalar(1 + r1 * 4.0);
-    ripple2.scale.setScalar(1 + r2 * 4.0);
-    foamMat.opacity = 0.52 * (1 - r1 * 0.65);
+    // 2) Lagoon & Fountain shimmer, ripples, lily pads, droplets & aqua glow
+    lagoonWater.position.y = 0.16 + Math.sin(elapsed * 2.8) * 0.008;
+    midWater.position.y = 1.015 + Math.cos(elapsed * 3.8) * 0.008;
+    const r1 = (elapsed * 0.58) % 1;
+    const r2 = (elapsed * 0.58 + 0.5) % 1;
+    ripple1.scale.set(1 + r1 * 5.2, 1 + r1 * 2.4, 1);
+    ripple2.scale.set(1 + r2 * 5.2, 1 + r2 * 2.4, 1);
+    foamMat.opacity = 0.54 * (1 - r1 * 0.68);
+
+    for (let i = 0; i < lilyPads.length; i++) {
+      const lp = lilyPads[i];
+      lp.mesh.position.y = lp.baseY + Math.sin(elapsed * 2.4 + lp.phase) * 0.006;
+      lp.mesh.rotation.z = Math.sin(elapsed * 1.5 + lp.phase) * 0.04;
+    }
 
     jetCore.scale.y = 0.88 + Math.sin(elapsed * 9.5) * 0.14;
-    jetCore.position.y = 1.52 + Math.sin(elapsed * 9.5) * 0.03;
+    jetCore.position.y = 1.7 + Math.sin(elapsed * 9.5) * 0.03;
+    sideJetL.scale.y = 0.84 + Math.cos(elapsed * 8.2) * 0.16;
+    sideJetR.scale.y = 0.84 + Math.sin(elapsed * 8.2) * 0.16;
 
     fountainGlow.intensity =
-      timeOfDay === 'night' ? 1.85 : timeOfDay === 'sunset' ? 1.15 : 0.35;
+      timeOfDay === 'night' ? 1.95 : timeOfDay === 'sunset' ? 1.25 : 0.4;
 
-    const activeDrops = quality === 'battery' ? 32 : quality === 'medium' ? 54 : dropCount;
+    const activeDrops = quality === 'battery' ? 40 : quality === 'medium' ? 68 : dropCount;
     dropGeo.setDrawRange(0, activeDrops);
     const dAttr = dropGeo.getAttribute('position') as THREE.BufferAttribute;
     const dArr = dAttr.array as Float32Array;
@@ -1318,37 +1607,57 @@ export function createCenterPlaza3D(maxAnisotropy: number): CenterPlaza3DControl
       const p = (elapsed * 1.15 + dropPhase[i]) % 1;
       const a = dropAngle[i] + elapsed * 0.25;
       if (dropTier[i] === 0) {
-        const r = 0.06 + p * 0.42;
-        const y = 1.66 + Math.sin(p * Math.PI) * 0.34 - p * 0.76;
+        const r = 0.06 + p * 0.46;
+        const y = 1.76 + Math.sin(p * Math.PI) * 0.38 - p * 0.82;
+        dArr[i * 3] = Math.cos(a) * r;
+        dArr[i * 3 + 1] = y;
+        dArr[i * 3 + 2] = Math.sin(a) * r;
+      } else if (dropTier[i] === 1) {
+        const r = 0.5 + p * 0.62;
+        const y = 0.98 + Math.sin(p * Math.PI) * 0.14 - p * 0.64;
         dArr[i * 3] = Math.cos(a) * r;
         dArr[i * 3 + 1] = y;
         dArr[i * 3 + 2] = Math.sin(a) * r;
       } else {
-        const r = 0.48 + p * 0.56;
-        const y = 0.88 + Math.sin(p * Math.PI) * 0.12 - p * 0.56;
-        dArr[i * 3] = Math.cos(a) * r;
-        dArr[i * 3 + 1] = y;
-        dArr[i * 3 + 2] = Math.sin(a) * r;
+        const sideSign = i % 2 === 0 ? -1 : 1;
+        const r = p * 0.38;
+        dArr[i * 3] = sideSign * (0.74 + r);
+        dArr[i * 3 + 1] = 0.72 + Math.sin(p * Math.PI) * 0.26 - p * 0.48;
+        dArr[i * 3 + 2] = Math.sin(a) * 0.28 * p;
       }
     }
     dAttr.needsUpdate = true;
 
-    // 3) Swimming Ducks
+    // 3) Gliding Tunisian Felucca Boats inside Open Water
+    for (let i = 0; i < boats.length; i++) {
+      const b = boats[i];
+      const theta = elapsed * b.speed * b.dir + b.phase;
+      const x = Math.cos(theta) * b.rx;
+      const z = Math.sin(theta) * b.rz;
+      b.root.position.set(x, 0.165 + Math.sin(elapsed * 2.9 + i * 2) * 0.009, z);
+      const tx = -Math.sin(theta) * b.rx * b.dir;
+      const tz = Math.cos(theta) * b.rz * b.dir;
+      b.root.rotation.y = Math.atan2(tx, tz);
+      b.root.rotation.z = Math.sin(elapsed * 2.5 + i) * 0.075;
+      b.root.rotation.x = Math.cos(elapsed * 2.2 + i) * 0.04;
+      b.sail.rotation.y = Math.PI / 2 + Math.sin(elapsed * 2.4 * windMul + i) * 0.12;
+    }
+
+    // 3B) Swimming Ducks & Long-Necked Geese
     for (let i = 0; i < ducks.length; i++) {
       const d = ducks[i];
       const theta = elapsed * d.speed * d.dir + d.phase;
-      const wobble = Math.sin(elapsed * 2.2 + i) * 0.05;
-      const rad = d.orbitRadius + wobble;
-      const x = Math.cos(theta) * rad;
-      const z = Math.sin(theta) * rad;
-      d.root.position.set(x, 0.335 + Math.sin(elapsed * 4.2 + i * 2) * 0.008, z);
+      const wobble = Math.sin(elapsed * 2.1 + i) * 0.04;
+      const x = Math.cos(theta) * (d.rx + wobble);
+      const z = Math.sin(theta) * (d.rz + wobble * 0.45);
+      d.root.position.set(x, 0.166 + Math.sin(elapsed * 4.0 + i * 1.8) * 0.007, z);
 
-      const tx = -Math.sin(theta) * d.dir;
-      const tz = Math.cos(theta) * d.dir;
+      const tx = -Math.sin(theta) * d.rx * d.dir;
+      const tz = Math.cos(theta) * d.rz * d.dir;
       d.root.rotation.y = Math.atan2(tx, tz);
-      d.root.rotation.z = Math.sin(elapsed * 3.8 + i) * 0.06;
-      d.head.rotation.x = Math.sin(elapsed * 3.1 + i * 1.4) * 0.14;
-      const paddle = Math.sin(elapsed * 6.5 + i) * 0.08;
+      d.root.rotation.z = Math.sin(elapsed * 3.6 + i) * 0.055;
+      d.head.rotation.x = Math.sin(elapsed * (d.isGoose ? 2.4 : 3.2) + i * 1.3) * (d.isGoose ? 0.16 : 0.13);
+      const paddle = Math.sin(elapsed * 6.2 + i) * 0.085;
       d.leftWing.rotation.z = paddle;
       d.rightWing.rotation.z = -paddle;
     }
@@ -1386,11 +1695,11 @@ export function createCenterPlaza3D(maxAnisotropy: number): CenterPlaza3DControl
 
     for (let i = 0; i < birds.length; i++) {
       const b = birds[i];
-      const ang = elapsed * (0.62 + i * 0.08) + b.phase;
+      const ang = elapsed * (0.56 + (i % 4) * 0.08) + b.phase;
       b.group.position.set(
         Math.cos(ang) * b.r,
         BOARD_TOP_Y + b.h + Math.sin(elapsed * 1.8 + i) * 0.24,
-        -0.75 + Math.sin(ang) * (b.r * 0.85)
+        -0.9 + Math.sin(ang) * (b.r * 0.85)
       );
       b.group.rotation.y = -ang;
       const flap = Math.sin(elapsed * 9.5 + i * 1.1) * 0.48;

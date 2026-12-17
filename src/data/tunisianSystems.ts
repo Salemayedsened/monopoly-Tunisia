@@ -718,6 +718,77 @@ export function drawTunisianRandomEvent(turnNumber: number): TunisianRandomEvent
       coinsDelta: 35,
       bonusPerBusiness: 'cafe',
     },
+    {
+      id: `evt_brik_tea_${turnNumber}`,
+      kind: 'prize_surprise',
+      title: {
+        ar: 'هدية بريك بالعظمة وتاي بالبندق!',
+        fr: 'Pause Brik & Thé aux Pignons !',
+        en: 'Crispy Brik & Pine-Nut Tea Gift!',
+      },
+      description: {
+        ar: 'العمّ منجي في قهوة سيدي بوسعيد فرحان بيك وعطاك ضيافة تونسية فاخرة وعلاوة ربح!',
+        fr: 'Oncle Mongi au café de Sidi Bou Saïd vous offre le meilleur brik chaud et un bonus !',
+        en: 'Uncle Mongi at the Sidi Bou cafe treats you to golden brik, mint tea, and a cheerful cash tip!',
+      },
+      characterId: 'cafe',
+      characterLine: {
+        ar: 'صحّة وشفا يا غالي! تاي سخون وبريك مقرمش ومعاهم 85 د.ت كادو!',
+        fr: 'Sahha ! Un thé brûlant, un brik doré et 85 TND en cadeau !',
+        en: 'Enjoy! Hot pine-nut tea, crispy brik, and an 85 TND treat!',
+      },
+      voiceSlot: 'char_cafe',
+      tndDelta: 85,
+      coinsDelta: 50,
+    },
+    {
+      id: `evt_carthage_trophy_${turnNumber}`,
+      kind: 'prize_surprise',
+      title: {
+        ar: 'كأس مهرجان قرطاج الذهبي!',
+        fr: 'Trophée du Festival de Carthage !',
+        en: 'Carthage Festival Golden Trophy!',
+      },
+      description: {
+        ar: 'الموسيقى والأضواء تعمّ المسرح الأثري بقرطاج وحنبعل يكرّمك بجائزة خاصة من اللؤلؤ والذهب!',
+        fr: 'L’amphithéâtre de Carthage s’illumine ! Hannibal vous décerne un trophée festif.',
+        en: 'Lights fill the ancient Carthage amphitheater as you win the Golden Festival prize!',
+      },
+      characterId: 'merchant',
+      characterLine: {
+        ar: 'مبروك عليك التتويج في قرطاج — 130 د.ت و2 ألماس لعيونك!',
+        fr: 'Bravo pour ce trophée à Carthage — 130 TND et 2 diamants pour toi !',
+        en: 'Congrats on your Carthage Festival crown — +130 TND and 2 diamonds!',
+      },
+      voiceSlot: 'char_merchant',
+      tndDelta: 130,
+      coinsDelta: 70,
+      diamondsDelta: 2,
+    },
+    {
+      id: `evt_djerba_pearl_${turnNumber}`,
+      kind: 'prize_surprise',
+      title: {
+        ar: 'لؤلؤة البحر في شاطئ جربة!',
+        fr: 'Perle Marine de Djerba la Douce !',
+        en: 'Djerba Island Hidden Pearl!',
+      },
+      description: {
+        ar: 'بين الفلّوكة والماء الأزرق في بحر جربة لقيت صدفة نادرة فرحت بيها الصيادة!',
+        fr: 'Entre les barques de Djerba et l’eau turquoise, vous découvrez une perle rare !',
+        en: 'Gliding near Djerba’s crystal-blue boats, you uncover a shimmering sea pearl!',
+      },
+      characterId: 'merchant',
+      characterLine: {
+        ar: 'رزق البحر ديما كريم! خوذ 105 د.ت وبارك الله فيك يا معلم!',
+        fr: 'La mer est généreuse aujourd’hui ! Voici 105 TND pour cette perle !',
+        en: 'The turquoise sea rewards you! Claim 105 TND for this rare pearl!',
+      },
+      voiceSlot: 'char_merchant',
+      tndDelta: 105,
+      coinsDelta: 55,
+      diamondsDelta: 1,
+    },
   ];
 
   return pool[Math.floor(Math.random() * pool.length)];
