@@ -6,6 +6,7 @@ import {
   AchievementId,
   AchievementState,
   CharacterSkinId,
+  CountryCode,
   DailyMissionProgress,
   DiceSkinId,
   LeaderboardEntry,
@@ -15,6 +16,8 @@ import {
   OutfitStyleId,
   PetCompanionId,
   PlayerProgression,
+  PlayerTitleId,
+  SocialDirectoryEntry,
   TokenId,
   WeeklyMissionId,
   WeeklyMissionProgress,
@@ -67,6 +70,32 @@ const VALID_TOKENS: ReadonlySet<TokenId> = new Set([
 const VALID_OUTFITS: ReadonlySet<OutfitStyleId> = new Set(['classic', 'jebba', 'chechia_suit', 'modern']);
 const VALID_PETS: ReadonlySet<PetCompanionId> = new Set(['none', 'fennec_pet', 'falcon_pet', 'camel_pet']);
 const VALID_ACCESSORIES: ReadonlySet<AccessoryId> = new Set(['none', 'sunglasses', 'lantern', 'chechia']);
+const VALID_COUNTRIES: ReadonlySet<CountryCode> = new Set([
+  'TN',
+  'FR',
+  'DZ',
+  'MA',
+  'EG',
+  'LY',
+  'SA',
+  'DE',
+  'IT',
+  'GLOBAL',
+]);
+const VALID_TITLES: ReadonlySet<PlayerTitleId> = new Set([
+  'rookie',
+  'bey',
+  'tycoon',
+  'carthage_legend',
+  'generous_host',
+  'property_king',
+  'tourney_champ',
+]);
+
+function deriveFriendCode(playerId: string): string {
+  const hash = crypto.createHash('sha1').update(playerId).digest('hex').toUpperCase();
+  return `TN-${hash.slice(0, 5)}`;
+}
 
 function getUtcDateKey(ts = Date.now()): string {
   return new Date(ts).toISOString().slice(0, 10);
@@ -118,6 +147,8 @@ function createAchievements(): AchievementState[] {
     { id: 'carthage_tycoon', unlockedAt: null, claimed: false, rewardCoins: 450, rewardDiamonds: 12 },
     { id: 'lucky_roller', unlockedAt: null, claimed: false, rewardCoins: 200, rewardDiamonds: 5 },
     { id: 'voice_diplomat', unlockedAt: null, claimed: false, rewardCoins: 240, rewardDiamonds: 6 },
+    { id: 'champion_5', unlockedAt: null, claimed: false, rewardCoins: 600, rewardDiamonds: 20 },
+    { id: 'gift_giver', unlockedAt: null, claimed: false, rewardCoins: 220, rewardDiamonds: 6 },
   ];
 }
 
@@ -141,22 +172,27 @@ function computeLevel(xp: number): number {
   return Math.max(1, Math.floor(Math.sqrt(xp / 80)) + 1);
 }
 
-const SEEDED_RIVALS: Array<{
+export const SEEDED_RIVALS: Array<{
   playerId: string;
+  friendCode: string;
   name: string;
   token: TokenId;
+  country: CountryCode;
+  equippedTitle: PlayerTitleId;
+  level: number;
   coins: number;
   diamonds: number;
   wins: number;
+  losses: number;
   gamesPlayed: number;
   tournamentPoints: number;
   highestNetWorth: number;
 }> = [
-  { playerId: 'rival_hannibal_tn', name: 'Amira Carthage', token: 'carthage', coins: 3420, diamonds: 64, wins: 14, gamesPlayed: 22, tournamentPoints: 1480, highestNetWorth: 4250 },
-  { playerId: 'rival_sidibou_bey', name: 'Youssef SidiBou', token: 'chechia', coins: 2890, diamonds: 48, wins: 11, gamesPlayed: 19, tournamentPoints: 1240, highestNetWorth: 3890 },
-  { playerId: 'rival_djerba_corsair', name: 'Mehdi Corsair', token: 'fennec', coins: 2410, diamonds: 39, wins: 9, gamesPlayed: 17, tournamentPoints: 1060, highestNetWorth: 3420 },
-  { playerId: 'rival_lac_tycoon', name: 'Ines Lac2', token: 'falcon', coins: 1980, diamonds: 31, wins: 7, gamesPlayed: 15, tournamentPoints: 880, highestNetWorth: 3110 },
-  { playerId: 'rival_tozeur_oasis', name: 'Salim Tozeur', token: 'chechia', coins: 1640, diamonds: 22, wins: 5, gamesPlayed: 12, tournamentPoints: 690, highestNetWorth: 2740 },
+  { playerId: 'rival_hannibal_tn', friendCode: 'TN-AMIRA', name: 'Amira Carthage', token: 'carthage', country: 'TN', equippedTitle: 'carthage_legend', level: 8, coins: 3420, diamonds: 64, wins: 14, losses: 8, gamesPlayed: 22, tournamentPoints: 1480, highestNetWorth: 4250 },
+  { playerId: 'rival_sidibou_bey', friendCode: 'TN-YOUSF', name: 'Youssef SidiBou', token: 'chechia', country: 'TN', equippedTitle: 'bey', level: 7, coins: 2890, diamonds: 48, wins: 11, losses: 8, gamesPlayed: 19, tournamentPoints: 1240, highestNetWorth: 3890 },
+  { playerId: 'rival_djerba_corsair', friendCode: 'DZ-MEHDI', name: 'Mehdi Corsair', token: 'fennec', country: 'DZ', equippedTitle: 'property_king', level: 6, coins: 2410, diamonds: 39, wins: 9, losses: 8, gamesPlayed: 17, tournamentPoints: 1060, highestNetWorth: 3420 },
+  { playerId: 'rival_lac_tycoon', friendCode: 'FR-INES2', name: 'Ines Lac2', token: 'falcon', country: 'FR', equippedTitle: 'tycoon', level: 5, coins: 1980, diamonds: 31, wins: 7, losses: 8, gamesPlayed: 15, tournamentPoints: 880, highestNetWorth: 3110 },
+  { playerId: 'rival_tozeur_oasis', friendCode: 'MA-SALIM', name: 'Salim Tozeur', token: 'chechia', country: 'MA', equippedTitle: 'tourney_champ', level: 4, coins: 1640, diamonds: 22, wins: 5, losses: 7, gamesPlayed: 12, tournamentPoints: 690, highestNetWorth: 2740 },
 ];
 
 export class ProgressionStore {
@@ -231,6 +267,39 @@ export class ProgressionStore {
       prog.duelWins = 0;
       changed = true;
     }
+    if (!prog.country || !VALID_COUNTRIES.has(prog.country)) {
+      prog.country = 'TN';
+      changed = true;
+    }
+    if (!prog.friendCode) {
+      prog.friendCode = deriveFriendCode(prog.playerId);
+      changed = true;
+    }
+    if (typeof prog.losses !== 'number') {
+      prog.losses = Math.max(0, (prog.gamesPlayed || 0) - (prog.wins || 0));
+      changed = true;
+    }
+    if (typeof prog.totalMoneyEarned !== 'number') {
+      prog.totalMoneyEarned = Math.max(0, prog.highestNetWorth || 0);
+      changed = true;
+    }
+    if (!Array.isArray(prog.unlockedTitles) || prog.unlockedTitles.length === 0) {
+      prog.unlockedTitles = ['rookie'];
+      prog.equippedTitle = 'rookie';
+      changed = true;
+    }
+    if (!prog.equippedTitle || !VALID_TITLES.has(prog.equippedTitle)) {
+      prog.equippedTitle = 'rookie';
+      changed = true;
+    }
+
+    // Ensure any newly introduced achievements exist in legacy records
+    for (const def of createAchievements()) {
+      if (!prog.achievements.some((a) => a.id === def.id)) {
+        prog.achievements.push(def);
+        changed = true;
+      }
+    }
 
     if (prog.tournamentWeekId !== weekId) {
       prog.tournamentWeekId = weekId;
@@ -254,6 +323,13 @@ export class ProgressionStore {
     return prog;
   }
 
+  private unlockTitle(prog: PlayerProgression, title: PlayerTitleId) {
+    if (!Array.isArray(prog.unlockedTitles)) prog.unlockedTitles = ['rookie'];
+    if (!prog.unlockedTitles.includes(title)) {
+      prog.unlockedTitles.push(title);
+    }
+  }
+
   private checkAchievements(prog: PlayerProgression) {
     const now = Date.now();
     const unlock = (id: AchievementId, condition: boolean) => {
@@ -269,6 +345,15 @@ export class ProgressionStore {
     unlock('carthage_tycoon', prog.highestNetWorth >= 2500);
     unlock('lucky_roller', prog.totalRolls >= 25);
     unlock('voice_diplomat', prog.totalRentCollected >= 8);
+    unlock('champion_5', prog.wins >= 5);
+
+    if (prog.wins >= 1) this.unlockTitle(prog, 'bey');
+    if (prog.totalPropertiesBought >= 10) this.unlockTitle(prog, 'property_king');
+    if (prog.highestNetWorth >= 2500) this.unlockTitle(prog, 'tycoon');
+    if (prog.wins >= 5) this.unlockTitle(prog, 'carthage_legend');
+    if ((prog.tournamentsWon || 0) + (prog.duelWins || 0) >= 1) {
+      this.unlockTitle(prog, 'tourney_champ');
+    }
   }
 
   private getOrCreateRecord(
@@ -295,13 +380,17 @@ export class ProgressionStore {
       playerId,
       name: sanitizeName(nameHint, 'Hannibal'),
       token: tokenHint && VALID_TOKENS.has(tokenHint) ? tokenHint : 'carthage',
+      country: 'TN',
+      friendCode: deriveFriendCode(playerId),
       coins: 350,
       diamonds: 10,
       xp: 0,
       level: 1,
       wins: 0,
+      losses: 0,
       gamesPlayed: 0,
       highestNetWorth: 1500,
+      totalMoneyEarned: 0,
       totalRolls: 0,
       totalPropertiesBought: 0,
       totalRentCollected: 0,
@@ -314,6 +403,8 @@ export class ProgressionStore {
       weeklyMissionsWeek: getIsoWeekKey(),
       weeklyMissions: createWeeklyMissions(),
       achievements: createAchievements(),
+      unlockedTitles: ['rookie'],
+      equippedTitle: 'rookie',
       unlockedCharacterSkins: ['classic'],
       unlockedDiceSkins: ['ivory'],
       unlockedOutfits: ['classic'],
@@ -361,6 +452,8 @@ export class ProgressionStore {
     patch: {
       name?: string;
       token?: TokenId;
+      country?: CountryCode;
+      equippedTitle?: PlayerTitleId;
       equippedCharacterSkin?: CharacterSkinId;
       equippedDiceSkin?: DiceSkinId;
       equippedOutfit?: OutfitStyleId;
@@ -376,6 +469,12 @@ export class ProgressionStore {
     const p = record.progression;
     if (patch.name !== undefined) p.name = sanitizeName(patch.name, p.name);
     if (patch.token && VALID_TOKENS.has(patch.token)) p.token = patch.token;
+    if (patch.country && VALID_COUNTRIES.has(patch.country)) p.country = patch.country;
+    if (patch.equippedTitle && VALID_TITLES.has(patch.equippedTitle)) {
+      if (p.unlockedTitles?.includes(patch.equippedTitle)) {
+        p.equippedTitle = patch.equippedTitle;
+      }
+    }
     if (patch.equippedCharacterSkin && VALID_CHAR_SKINS.has(patch.equippedCharacterSkin)) {
       if (p.unlockedCharacterSkins.includes(patch.equippedCharacterSkin)) {
         p.equippedCharacterSkin = patch.equippedCharacterSkin;
@@ -984,7 +1083,9 @@ export class ProgressionStore {
 
     p.gamesPlayed += 1;
     if (won) p.wins += 1;
+    else p.losses = (p.losses || 0) + 1;
     p.highestNetWorth = Math.max(p.highestNetWorth, netWorth);
+    p.totalMoneyEarned = (p.totalMoneyEarned || 0) + netWorth;
     p.coins += coins;
     p.diamonds += diamonds;
     p.xp += xp;
@@ -1006,6 +1107,112 @@ export class ProgressionStore {
     };
   }
 
+  public verifyOwnership(
+    playerId: string,
+    ownerKey: string | undefined
+  ): { ok: boolean; status: number; progression?: PlayerProgression; error?: string } {
+    const cleanId = sanitizePlayerId(playerId);
+    if (!cleanId) return { ok: false, status: 400, error: 'Invalid player ID' };
+    const { record, forbidden } = this.getOrCreateRecord(cleanId, ownerKey);
+    if (forbidden) return { ok: false, status: 403, error: 'Player key mismatch' };
+    return { ok: true, status: 200, progression: record.progression };
+  }
+
+  public spendForGift(
+    senderId: string,
+    ownerKey: string | undefined,
+    coins: number,
+    diamonds: number
+  ): { ok: boolean; status: number; progression?: PlayerProgression; error?: string } {
+    const cleanId = sanitizePlayerId(senderId);
+    if (!cleanId) return { ok: false, status: 400, error: 'Invalid player ID' };
+    const { record, forbidden } = this.getOrCreateRecord(cleanId, ownerKey);
+    if (forbidden) return { ok: false, status: 403, error: 'Player key mismatch' };
+
+    const p = record.progression;
+    if (p.coins < coins || p.diamonds < diamonds) {
+      return { ok: false, status: 400, error: 'Insufficient coins or diamonds', progression: p };
+    }
+    p.coins -= coins;
+    p.diamonds -= diamonds;
+    p.xp += 20;
+    p.level = computeLevel(p.xp);
+    const giftAch = p.achievements.find((a) => a.id === 'gift_giver');
+    if (giftAch && !giftAch.unlockedAt) giftAch.unlockedAt = Date.now();
+    this.unlockTitle(p, 'generous_host');
+    p.updatedAt = Date.now();
+    this.saveToDisk();
+    return { ok: true, status: 200, progression: p };
+  }
+
+  public creditClaimedGift(
+    playerId: string,
+    ownerKey: string | undefined,
+    coins: number,
+    diamonds: number
+  ): { ok: boolean; status: number; progression?: PlayerProgression; error?: string } {
+    const cleanId = sanitizePlayerId(playerId);
+    if (!cleanId) return { ok: false, status: 400, error: 'Invalid player ID' };
+    const { record, forbidden } = this.getOrCreateRecord(cleanId, ownerKey);
+    if (forbidden) return { ok: false, status: 403, error: 'Player key mismatch' };
+
+    const p = record.progression;
+    p.coins += coins;
+    p.diamonds += diamonds;
+    p.xp += 15;
+    p.level = computeLevel(p.xp);
+    p.updatedAt = Date.now();
+    this.saveToDisk();
+    return { ok: true, status: 200, progression: p };
+  }
+
+  public listDirectory(excludePlayerId?: string): SocialDirectoryEntry[] {
+    const realEntries: SocialDirectoryEntry[] = Object.values(this.data.players)
+      .filter((r) => r.progression.playerId !== excludePlayerId)
+      .map((r) => {
+        const p = this.refreshPeriodicFields(r.progression);
+        return {
+          playerId: p.playerId,
+          friendCode: p.friendCode || deriveFriendCode(p.playerId),
+          name: p.name,
+          token: p.token,
+          country: p.country || 'TN',
+          wins: p.wins,
+          level: p.level,
+          equippedTitle: p.equippedTitle || 'rookie',
+          online: Date.now() - p.updatedAt < 10 * 60 * 1000,
+        };
+      });
+
+    const rivalEntries: SocialDirectoryEntry[] = SEEDED_RIVALS.map((r) => ({
+      playerId: r.playerId,
+      friendCode: r.friendCode,
+      name: r.name,
+      token: r.token,
+      country: r.country,
+      wins: r.wins,
+      level: r.level,
+      equippedTitle: r.equippedTitle,
+      online: true,
+    }));
+
+    return [...realEntries, ...rivalEntries].slice(0, 30);
+  }
+
+  public findPlayerByQuery(query: string): SocialDirectoryEntry | null {
+    const q = query.trim().toLowerCase();
+    if (!q) return null;
+    const all = this.listDirectory();
+    return (
+      all.find(
+        (e) =>
+          e.friendCode.toLowerCase() === q ||
+          e.playerId.toLowerCase() === q ||
+          e.name.toLowerCase() === q
+      ) || null
+    );
+  }
+
   public getLeaderboard(focusPlayerId?: string): {
     weekId: string;
     weekEndsAt: number;
@@ -1019,9 +1226,12 @@ export class ProgressionStore {
         playerId: p.playerId,
         name: p.name,
         token: p.token,
+        country: p.country || 'TN',
+        equippedTitle: p.equippedTitle || 'rookie',
         coins: p.coins,
         diamonds: p.diamonds,
         wins: p.wins,
+        losses: p.losses ?? Math.max(0, p.gamesPlayed - p.wins),
         gamesPlayed: p.gamesPlayed,
         tournamentPoints: p.tournamentPoints,
         highestNetWorth: p.highestNetWorth,

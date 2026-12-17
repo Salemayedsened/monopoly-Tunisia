@@ -1,8 +1,11 @@
 import {
   AccessoryId,
   AchievementId,
+  ChallengeRecord,
   CharacterSkinId,
+  CountryCode,
   DiceSkinId,
+  GiftRecord,
   LeaderboardEntry,
   MissionId,
   MysteryBoxReward,
@@ -10,6 +13,8 @@ import {
   OutfitStyleId,
   PetCompanionId,
   PlayerProgression,
+  PlayerTitleId,
+  SocialStateResponse,
   TokenId,
   WeeklyMissionId,
   WheelSpinResult,
@@ -73,6 +78,8 @@ export async function syncProgressionProfile(
   patch: {
     name?: string;
     token?: TokenId;
+    country?: CountryCode;
+    equippedTitle?: PlayerTitleId;
     equippedCharacterSkin?: CharacterSkinId;
     equippedDiceSkin?: DiceSkinId;
     equippedOutfit?: OutfitStyleId;
@@ -326,5 +333,166 @@ export async function fetchLeaderboard(playerId?: string): Promise<{
     return await res.json();
   } catch {
     return null;
+  }
+}
+
+export async function fetchSocialState(
+  playerId: string,
+  ownerKey: string
+): Promise<SocialStateResponse | null> {
+  try {
+    const res = await fetch(`/api/social/${encodeURIComponent(playerId)}/state`, {
+      headers: { 'x-player-key': ownerKey },
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as SocialStateResponse;
+  } catch {
+    return null;
+  }
+}
+
+export async function addFriendApi(
+  playerId: string,
+  ownerKey: string,
+  query: string
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch(`/api/social/${encodeURIComponent(playerId)}/friends/add`, {
+      method: 'POST',
+      headers: makeHeaders(ownerKey),
+      body: JSON.stringify({ query }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, error: data.error };
+  } catch {
+    return { ok: false, error: 'Network error' };
+  }
+}
+
+export async function removeFriendApi(
+  playerId: string,
+  ownerKey: string,
+  targetId: string
+): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/social/${encodeURIComponent(playerId)}/friends/remove`, {
+      method: 'POST',
+      headers: makeHeaders(ownerKey),
+      body: JSON.stringify({ targetId }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function toggleBlockFriendApi(
+  playerId: string,
+  ownerKey: string,
+  targetId: string
+): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/social/${encodeURIComponent(playerId)}/friends/block`, {
+      method: 'POST',
+      headers: makeHeaders(ownerKey),
+      body: JSON.stringify({ targetId }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function sendGiftApi(
+  playerId: string,
+  ownerKey: string,
+  toPlayerId: string,
+  bundle: 'coins_bag' | 'diamond_box',
+  note?: string
+): Promise<{ ok: boolean; gift?: GiftRecord; progression?: PlayerProgression; error?: string }> {
+  try {
+    const res = await fetch(`/api/social/${encodeURIComponent(playerId)}/gift`, {
+      method: 'POST',
+      headers: makeHeaders(ownerKey),
+      body: JSON.stringify({ toPlayerId, bundle, note }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, ...data };
+  } catch {
+    return { ok: false, error: 'Network error' };
+  }
+}
+
+export async function claimGiftApi(
+  playerId: string,
+  ownerKey: string,
+  giftId: string
+): Promise<{ ok: boolean; progression?: PlayerProgression; error?: string }> {
+  try {
+    const res = await fetch(`/api/social/${encodeURIComponent(playerId)}/gift/claim`, {
+      method: 'POST',
+      headers: makeHeaders(ownerKey),
+      body: JSON.stringify({ giftId }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, ...data };
+  } catch {
+    return { ok: false, error: 'Network error' };
+  }
+}
+
+export async function sendChallengeApi(
+  playerId: string,
+  ownerKey: string,
+  toPlayerId: string,
+  roomCode: string
+): Promise<{ ok: boolean; challenge?: ChallengeRecord; error?: string }> {
+  try {
+    const res = await fetch(`/api/social/${encodeURIComponent(playerId)}/challenge`, {
+      method: 'POST',
+      headers: makeHeaders(ownerKey),
+      body: JSON.stringify({ toPlayerId, roomCode }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, ...data };
+  } catch {
+    return { ok: false, error: 'Network error' };
+  }
+}
+
+export async function respondChallengeApi(
+  playerId: string,
+  ownerKey: string,
+  challengeId: string,
+  action: 'accepted' | 'declined'
+): Promise<{ ok: boolean; challenge?: ChallengeRecord; error?: string }> {
+  try {
+    const res = await fetch(`/api/social/${encodeURIComponent(playerId)}/challenge/respond`, {
+      method: 'POST',
+      headers: makeHeaders(ownerKey),
+      body: JSON.stringify({ challengeId, action }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, ...data };
+  } catch {
+    return { ok: false, error: 'Network error' };
+  }
+}
+
+export async function reportPlayerApi(
+  playerId: string,
+  ownerKey: string,
+  payload: { targetId: string; targetName?: string; reason: string; roomCode?: string }
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch(`/api/social/${encodeURIComponent(playerId)}/report`, {
+      method: 'POST',
+      headers: makeHeaders(ownerKey),
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, error: data.error };
+  } catch {
+    return { ok: false, error: 'Network error' };
   }
 }

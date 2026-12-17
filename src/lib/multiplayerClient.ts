@@ -3,15 +3,30 @@ import {
   AIDifficulty,
   CharacterSkinId,
   ChatMessage,
+  CountryCode,
   EmoteId,
   GameState,
   LocalizedText,
   OutfitStyleId,
   PetCompanionId,
+  PlayerTitleId,
   PublicRoomSummary,
   RoomState,
   TokenId,
 } from '../types/game';
+
+const ACTIVE_ROOM_SESSION_KEY = 'mt_active_room_session_v1';
+
+interface SavedRoomSession {
+  code: string;
+  name: string;
+  token: TokenId;
+  playerId?: string;
+  country?: CountryCode;
+  equippedTitle?: PlayerTitleId;
+  reconnectKey: string;
+  savedAt: number;
+}
 
 export interface VoiceAudioOutputDevice {
   deviceId: string;
@@ -28,8 +43,15 @@ export type VoiceErrorCode =
 
 export type MicPermissionStatus = 'granted' | 'prompt' | 'denied' | 'unsupported' | 'unknown';
 
+export interface GlobalOnlineStats {
+  onlinePlayersCount: number;
+  activeRoomsCount: number;
+  openPublicRoomsCount: number;
+}
+
 export interface MultiplayerEvents {
   onConnectionState?: (connected: boolean) => void;
+  onOnlineStats?: (stats: GlobalOnlineStats) => void;
   onRoomJoined?: (payload: {
     clientId: string;
     seatPlayerId: string;
@@ -96,11 +118,15 @@ export class MultiplayerVoiceClient {
     code: string;
     name: string;
     token: TokenId;
+    playerId?: string;
+    country?: CountryCode;
+    equippedTitle?: PlayerTitleId;
     characterSkin?: CharacterSkinId;
     outfit?: OutfitStyleId;
     pet?: PetCompanionId;
     accessory?: AccessoryId;
   } | null = null;
+  private localPlayerId: string | null = null;
 
   // WebRTC & Microphone state
   private peers = new Map<string, PeerRtcSession>();
@@ -128,19 +154,61 @@ export class MultiplayerVoiceClient {
 
   constructor(events: MultiplayerEvents = {}) {
     this.events = events;
-    const savedKey = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('mt_reconnect_key') : null;
+    const savedKey =
+      (typeof localStorage !== 'undefined' ? localStorage.getItem('mt_reconnect_key') : null) ||
+      (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('mt_reconnect_key') : null);
     if (savedKey && savedKey.length >= 8) {
       this.reconnectKey = savedKey;
     } else {
       const rand = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
       this.reconnectKey = rand;
       try {
+        localStorage.setItem('mt_reconnect_key', rand);
         sessionStorage.setItem('mt_reconnect_key', rand);
       } catch {
         // ignore
       }
     }
     this.probeMicPermission().catch(() => {});
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', this.handleNetworkResume);
+      document.addEventListener('visibilitychange', this.handleNetworkResume);
+    }
+  }
+
+  private handleNetworkResume = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (this.pendingJoin && !this.intentionalClose && (!this.ws || this.ws.readyState !== WebSocket.OPEN)) {
+      this.connect().catch(() => {});
+    }
+  };
+
+  private saveActiveRoomSession(session: SavedRoomSession | null) {
+    try {
+      if (!session) {
+        localStorage.removeItem(ACTIVE_ROOM_SESSION_KEY);
+      } else {
+        localStorage.setItem(ACTIVE_ROOM_SESSION_KEY, JSON.stringify(session));
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  public getSavedRoomSession(): SavedRoomSession | null {
+    try {
+      const raw = localStorage.getItem(ACTIVE_ROOM_SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as SavedRoomSession;
+      if (!parsed?.code || !parsed?.reconnectKey) return null;
+      if (Date.now() - (parsed.savedAt || 0) > 30 * 60 * 1000) {
+        localStorage.removeItem(ACTIVE_ROOM_SESSION_KEY);
+        return null;
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
   }
 
   public setEvents(events: MultiplayerEvents) {
@@ -152,6 +220,10 @@ export class MultiplayerVoiceClient {
   }
 
   public getRoom(): RoomState | null {
+    return this.room;
+  }
+
+  public getRoomState(): RoomState | null {
     return this.room;
   }
 
@@ -274,6 +346,9 @@ export class MultiplayerVoiceClient {
       ws.onopen = () => {
         this.reconnectAttempts = 0;
         this.events.onConnectionState?.(true);
+        if (this.localPlayerId) {
+          this.sendRaw({ type: 'presence:hello', playerId: this.localPlayerId });
+        }
         if (!settled) {
           settled = true;
           resolve();
@@ -284,6 +359,9 @@ export class MultiplayerVoiceClient {
             code: this.pendingJoin.code,
             name: this.pendingJoin.name,
             token: this.pendingJoin.token,
+            playerId: this.pendingJoin.playerId,
+            country: this.pendingJoin.country,
+            equippedTitle: this.pendingJoin.equippedTitle,
             characterSkin: this.pendingJoin.characterSkin,
             outfit: this.pendingJoin.outfit,
             pet: this.pendingJoin.pet,
@@ -328,6 +406,36 @@ export class MultiplayerVoiceClient {
     }
   }
 
+  public async sendPresenceHello(playerId: string): Promise<void> {
+    this.localPlayerId = playerId;
+    await this.connect();
+    this.sendRaw({ type: 'presence:hello', playerId });
+  }
+
+  public async tryRestoreSavedRoom(): Promise<boolean> {
+    const saved = this.getSavedRoomSession();
+    if (!saved) return false;
+    try {
+      const probe = await fetch(`/api/multiplayer/rooms/${encodeURIComponent(saved.code)}`);
+      if (!probe.ok) {
+        this.saveActiveRoomSession(null);
+        return false;
+      }
+      this.reconnectKey = saved.reconnectKey;
+      await this.joinRoom({
+        code: saved.code,
+        name: saved.name,
+        token: saved.token,
+        playerId: saved.playerId,
+        country: saved.country,
+        equippedTitle: saved.equippedTitle,
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   public async listPublicRooms(): Promise<void> {
     await this.connect();
     this.sendRaw({ type: 'room:list_public' });
@@ -336,6 +444,9 @@ export class MultiplayerVoiceClient {
   public async createRoom(params: {
     name: string;
     token: TokenId;
+    playerId?: string;
+    country?: CountryCode;
+    equippedTitle?: PlayerTitleId;
     maxPlayers: 2 | 3 | 4 | 5 | 6;
     fillWithAI: boolean;
     aiDifficulty: AIDifficulty;
@@ -346,6 +457,7 @@ export class MultiplayerVoiceClient {
     pet?: PetCompanionId;
     accessory?: AccessoryId;
   }) {
+    if (params.playerId) this.localPlayerId = params.playerId;
     await this.connect();
     this.sendRaw({
       type: 'room:create',
@@ -358,17 +470,24 @@ export class MultiplayerVoiceClient {
     code: string;
     name: string;
     token: TokenId;
+    playerId?: string;
+    country?: CountryCode;
+    equippedTitle?: PlayerTitleId;
     characterSkin?: CharacterSkinId;
     outfit?: OutfitStyleId;
     pet?: PetCompanionId;
     accessory?: AccessoryId;
   }) {
+    if (params.playerId) this.localPlayerId = params.playerId;
     await this.connect();
     const cleanCode = params.code.toUpperCase().replace(/[^A-Z0-9]/g, '');
     this.pendingJoin = {
       code: cleanCode,
       name: params.name,
       token: params.token,
+      playerId: params.playerId,
+      country: params.country,
+      equippedTitle: params.equippedTitle,
       characterSkin: params.characterSkin,
       outfit: params.outfit,
       pet: params.pet,
@@ -379,6 +498,9 @@ export class MultiplayerVoiceClient {
       code: cleanCode,
       name: params.name,
       token: params.token,
+      playerId: params.playerId,
+      country: params.country,
+      equippedTitle: params.equippedTitle,
       characterSkin: params.characterSkin,
       outfit: params.outfit,
       pet: params.pet,
@@ -390,23 +512,32 @@ export class MultiplayerVoiceClient {
   public async quickMatch(params: {
     name: string;
     token: TokenId;
+    playerId?: string;
+    country?: CountryCode;
+    equippedTitle?: PlayerTitleId;
     characterSkin?: CharacterSkinId;
     outfit?: OutfitStyleId;
     pet?: PetCompanionId;
     accessory?: AccessoryId;
     aiDifficulty?: AIDifficulty;
     maxPlayers?: 2 | 3 | 4 | 5 | 6;
+    fillWithAI?: boolean;
   }) {
+    if (params.playerId) this.localPlayerId = params.playerId;
     await this.connect();
     this.sendRaw({
       type: 'room:quick_match',
       name: params.name,
       token: params.token,
+      playerId: params.playerId,
+      country: params.country,
+      equippedTitle: params.equippedTitle,
       characterSkin: params.characterSkin,
       outfit: params.outfit,
       pet: params.pet,
       accessory: params.accessory,
       maxPlayers: params.maxPlayers ?? 4,
+      fillWithAI: params.fillWithAI,
       aiDifficulty: params.aiDifficulty || 'strategist',
       reconnectKey: this.reconnectKey,
     });
@@ -431,6 +562,8 @@ export class MultiplayerVoiceClient {
   public updateLobby(patch: {
     name?: string;
     token?: TokenId;
+    country?: CountryCode;
+    equippedTitle?: PlayerTitleId;
     maxPlayers?: 2 | 3 | 4 | 5 | 6;
     fillWithAI?: boolean;
     aiDifficulty?: AIDifficulty;
@@ -443,6 +576,8 @@ export class MultiplayerVoiceClient {
   }) {
     if (this.pendingJoin && patch.name) this.pendingJoin.name = patch.name;
     if (this.pendingJoin && patch.token) this.pendingJoin.token = patch.token;
+    if (this.pendingJoin && patch.country) this.pendingJoin.country = patch.country;
+    if (this.pendingJoin && patch.equippedTitle) this.pendingJoin.equippedTitle = patch.equippedTitle;
     if (this.pendingJoin && patch.characterSkin) this.pendingJoin.characterSkin = patch.characterSkin;
     if (this.pendingJoin && patch.outfit) this.pendingJoin.outfit = patch.outfit;
     if (this.pendingJoin && patch.pet) this.pendingJoin.pet = patch.pet;
@@ -452,6 +587,10 @@ export class MultiplayerVoiceClient {
 
   public startGame(gameState: GameState) {
     this.sendRaw({ type: 'room:start_game', gameState });
+  }
+
+  public sendRematch(gameState: GameState) {
+    this.sendRaw({ type: 'room:rematch', gameState });
   }
 
   public syncGameState(gameState: GameState, triggerDiceRoll = false) {
@@ -472,6 +611,7 @@ export class MultiplayerVoiceClient {
 
   public leaveRoom() {
     this.pendingJoin = null;
+    this.saveActiveRoomSession(null);
     this.intentionalClose = true;
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
@@ -941,6 +1081,15 @@ export class MultiplayerVoiceClient {
   // WebSocket Signaling & State Sync Handlers
   private handleWsMessage(msg: Record<string, unknown>) {
     switch (msg['type']) {
+      case 'online:stats': {
+        this.events.onOnlineStats?.({
+          onlinePlayersCount: Number(msg['onlinePlayersCount'] ?? 1),
+          activeRoomsCount: Number(msg['activeRoomsCount'] ?? 0),
+          openPublicRoomsCount: Number(msg['openPublicRoomsCount'] ?? 0),
+        });
+        return;
+      }
+
       case 'room:joined': {
         const cid = String(msg['clientId'] || '');
         const seatId = String(msg['seatPlayerId'] || 'p_1');
@@ -954,8 +1103,24 @@ export class MultiplayerVoiceClient {
           code: room.code,
           name: me?.name || 'Player',
           token: me?.token || 'carthage',
+          playerId: me?.playerId,
+          country: me?.country,
+          equippedTitle: me?.equippedTitle,
           characterSkin: me?.characterSkin,
+          outfit: me?.outfit,
+          pet: me?.pet,
+          accessory: me?.accessory,
         };
+        this.saveActiveRoomSession({
+          code: room.code,
+          name: me?.name || 'Player',
+          token: me?.token || 'carthage',
+          playerId: me?.playerId,
+          country: me?.country,
+          equippedTitle: me?.equippedTitle,
+          reconnectKey: this.reconnectKey,
+          savedAt: Date.now(),
+        });
         this.reconcileWebRtcPeers(room);
         this.events.onRoomJoined?.({ clientId: cid, seatPlayerId: seatId, room, gameState });
         return;
@@ -1037,6 +1202,7 @@ export class MultiplayerVoiceClient {
         const message = String(msg['message'] || 'Multiplayer error');
         if (code === 'ROOM_NOT_FOUND' || code === 'GAME_ALREADY_STARTED' || code === 'ROOM_FULL') {
           this.pendingJoin = null;
+          this.saveActiveRoomSession(null);
         }
         this.events.onError?.(code, message);
         return;

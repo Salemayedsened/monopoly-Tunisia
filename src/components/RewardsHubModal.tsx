@@ -18,12 +18,14 @@ import {
   ACCESSORY_ITEMS,
   ACHIEVEMENT_META,
   CHARACTER_SKINS,
+  COUNTRY_OPTIONS,
   DAILY_LOGIN_REWARDS,
   DICE_SKINS,
   MISSION_LABELS,
   MYSTERY_BOX_COSTS,
   OUTFIT_ITEMS,
   PET_ITEMS,
+  PLAYER_TITLES,
   SEASONAL_TIERS,
   WEEKLY_MISSION_LABELS,
   WHEEL_SLICES,
@@ -38,6 +40,7 @@ import {
   MysteryBoxReward,
   MysteryBoxTier,
   PlayerProgression,
+  PlayerTitleId,
   WeeklyMissionId,
   WheelSpinResult,
 } from '../types/game';
@@ -81,6 +84,7 @@ interface RewardsHubModalProps {
     kind: 'outfit' | 'pet' | 'accessory',
     itemId: string
   ) => Promise<{ ok: boolean; error?: string }>;
+  onSelectTitle?: (titleId: PlayerTitleId) => Promise<void>;
 }
 
 const COPY: Record<
@@ -295,6 +299,7 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
   onBuyOrEquipSkin,
   onClaimWeeklyMission,
   onBuyOrEquipCosmetic,
+  onSelectTitle,
 }) => {
   const [tab, setTab] = useState<RewardsTabId>(initialTab);
   const [busy, setBusy] = useState(false);
@@ -397,7 +402,8 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
                 {copy.title}
               </h3>
               <p className="text-[11px] font-bold text-[#164E9F] tabular-nums">
-                {copy.level} {progression.level} · {progression.xp} XP
+                {COUNTRY_OPTIONS.find((c) => c.code === progression.country)?.flag || '🇹🇳'}{' '}
+                {PLAYER_TITLES[progression.equippedTitle || 'rookie']?.name[language]} · {copy.level} {progression.level} · {progression.xp} XP
               </p>
             </div>
           </div>
@@ -700,6 +706,66 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
                   })}
                 </div>
               )}
+
+              {/* Equippable Player Titles */}
+              <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
+                <h4 className="font-display font-bold text-sm sm:text-base text-slate-900 flex items-center gap-2">
+                  <Crown className="w-5 h-5 text-[#C58B2A]" />
+                  <span>
+                    {language === 'ar'
+                      ? 'الألقاب التونسية'
+                      : language === 'fr'
+                      ? 'Titres de Joueur'
+                      : 'Unlockable Player Titles'}
+                  </span>
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {(Object.keys(PLAYER_TITLES) as PlayerTitleId[]).map((tid) => {
+                    const meta = PLAYER_TITLES[tid];
+                    const unlocked = (progression.unlockedTitles || ['rookie']).includes(tid);
+                    const equipped = (progression.equippedTitle || 'rookie') === tid;
+                    return (
+                      <div
+                        key={tid}
+                        className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
+                          equipped
+                            ? 'bg-amber-50 border-[#C58B2A]'
+                            : unlocked
+                            ? 'bg-white border-slate-200'
+                            : 'bg-slate-50 border-slate-200 opacity-75'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-extrabold text-slate-900 truncate">
+                            {meta.name[language]}
+                          </p>
+                          <p className="text-[10px] text-slate-500 truncate">{meta.hint[language]}</p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={!unlocked || equipped || !onSelectTitle || busy}
+                          onClick={async () => {
+                            if (!onSelectTitle) return;
+                            setBusy(true);
+                            await onSelectTitle(tid);
+                            sound.coin();
+                            setBusy(false);
+                          }}
+                          className={`min-h-[32px] px-2.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${
+                            equipped
+                              ? 'bg-emerald-600 text-white'
+                              : unlocked
+                              ? 'bg-[#164E9F] text-white'
+                              : 'bg-slate-200 text-slate-500'
+                          }`}
+                        >
+                          {equipped ? copy.equipped : unlocked ? copy.equip : '🔒'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
 
               {/* Achievements & Trophies */}
               <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
@@ -1243,10 +1309,11 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
                         <TokenAvatar token={entry.token} size="sm" language={language} />
                         <div className="min-w-0">
                           <p className="text-xs font-extrabold text-slate-900 truncate">
+                            {COUNTRY_OPTIONS.find((c) => c.code === entry.country)?.flag || '🇹🇳'}{' '}
                             {entry.name}
                           </p>
                           <p className="text-[10px] text-slate-500 tabular-nums">
-                            {entry.wins} {copy.wins} · {entry.coins} 🪙
+                            {entry.wins}W / {entry.losses || 0}L · {entry.coins} 🪙
                           </p>
                         </div>
                       </div>

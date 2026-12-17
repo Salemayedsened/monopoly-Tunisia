@@ -251,10 +251,32 @@ export interface ChatMessage {
   recipientName?: string;
 }
 
+export type CountryCode =
+  | 'TN'
+  | 'FR'
+  | 'DZ'
+  | 'MA'
+  | 'EG'
+  | 'LY'
+  | 'SA'
+  | 'DE'
+  | 'IT'
+  | 'GLOBAL';
+
+export type PlayerTitleId =
+  | 'rookie'
+  | 'bey'
+  | 'tycoon'
+  | 'carthage_legend'
+  | 'generous_host'
+  | 'property_king'
+  | 'tourney_champ';
+
 export interface PublicRoomSummary {
   code: string;
   title: string;
   hostName: string;
+  hostCountry?: CountryCode;
   playerCount: number;
   maxPlayers: 2 | 3 | 4 | 5 | 6;
   fillWithAI: boolean;
@@ -264,8 +286,11 @@ export interface PublicRoomSummary {
 export interface RoomPeer {
   clientId: string;
   seatPlayerId: string;
+  playerId?: string;
   name: string;
   token: TokenId;
+  country?: CountryCode;
+  equippedTitle?: PlayerTitleId;
   isHost: boolean;
   micEnabled: boolean;
   muted: boolean;
@@ -316,7 +341,9 @@ export type AchievementId =
   | 'medina_builder'
   | 'carthage_tycoon'
   | 'lucky_roller'
-  | 'voice_diplomat';
+  | 'voice_diplomat'
+  | 'champion_5'
+  | 'gift_giver';
 
 export interface AchievementState {
   id: AchievementId;
@@ -356,9 +383,12 @@ export interface LeaderboardEntry {
   playerId: string;
   name: string;
   token: TokenId;
+  country?: CountryCode;
+  equippedTitle?: PlayerTitleId;
   coins: number;
   diamonds: number;
   wins: number;
+  losses?: number;
   gamesPlayed: number;
   tournamentPoints: number;
   highestNetWorth: number;
@@ -393,23 +423,78 @@ export interface FriendRecord {
   id: string;
   name: string;
   token: TokenId;
+  country?: CountryCode;
+  equippedTitle?: PlayerTitleId;
+  friendCode?: string;
   online: boolean;
   status: string;
   blocked?: boolean;
   wins: number;
+  level?: number;
+}
+
+export interface GiftRecord {
+  id: string;
+  fromPlayerId: string;
+  fromName: string;
+  fromToken: TokenId;
+  toPlayerId: string;
+  coins: number;
+  diamonds: number;
+  note: string;
+  createdAt: number;
+  claimed: boolean;
+}
+
+export interface ChallengeRecord {
+  id: string;
+  fromPlayerId: string;
+  fromName: string;
+  fromToken: TokenId;
+  fromCountry?: CountryCode;
+  toPlayerId: string;
+  toName?: string;
+  roomCode: string;
+  status: 'pending' | 'accepted' | 'declined';
+  createdAt: number;
+}
+
+export interface SocialDirectoryEntry {
+  playerId: string;
+  friendCode: string;
+  name: string;
+  token: TokenId;
+  country: CountryCode;
+  wins: number;
+  level: number;
+  equippedTitle: PlayerTitleId;
+  online: boolean;
+}
+
+export interface SocialStateResponse {
+  friendCode: string;
+  friends: FriendRecord[];
+  incomingGifts: GiftRecord[];
+  incomingChallenges: ChallengeRecord[];
+  sentChallenges: ChallengeRecord[];
+  directory: SocialDirectoryEntry[];
 }
 
 export interface PlayerProgression {
   playerId: string;
   name: string;
   token: TokenId;
+  country?: CountryCode;
+  friendCode?: string;
   coins: number;
   diamonds: number;
   xp: number;
   level: number;
   wins: number;
+  losses?: number;
   gamesPlayed: number;
   highestNetWorth: number;
+  totalMoneyEarned?: number;
   totalRolls: number;
   totalPropertiesBought: number;
   totalRentCollected: number;
@@ -422,6 +507,8 @@ export interface PlayerProgression {
   weeklyMissionsWeek?: string;
   weeklyMissions?: WeeklyMissionProgress[];
   achievements: AchievementState[];
+  unlockedTitles?: PlayerTitleId[];
+  equippedTitle?: PlayerTitleId;
   unlockedCharacterSkins: CharacterSkinId[];
   unlockedDiceSkins: DiceSkinId[];
   unlockedOutfits?: OutfitStyleId[];

@@ -107,6 +107,20 @@ class BackgroundMusicController {
     }
   }
 
+  public stop() {
+    this.playing = false;
+    this.blockedByAutoplay = false;
+    if (this.audio) {
+      try {
+        this.audio.pause();
+        this.audio.currentTime = 0;
+      } catch {
+        // ignore
+      }
+      this.emitProgress();
+    }
+  }
+
   public seek(seconds: number) {
     const el = this.ensureAudio();
     if (!el || !Number.isFinite(seconds)) return;

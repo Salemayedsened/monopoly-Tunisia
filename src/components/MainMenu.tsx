@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Bot,
@@ -33,8 +33,10 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { COUNTRY_OPTIONS, PLAYER_TITLES } from '../data/rewardsData';
 import { TOKEN_META, TRANSLATIONS } from '../data/translations';
 import {
+  GlobalOnlineStats,
   MicPermissionStatus,
   VoiceAudioOutputDevice,
   VoiceErrorCode,
@@ -42,6 +44,7 @@ import {
 import {
   AIDifficulty,
   ChatMessage,
+  CountryCode,
   GameState,
   Language,
   PlayerProfile,
@@ -94,6 +97,11 @@ interface MainMenuProps {
   onStartNewGame: (drafts: PlayerSetupDraft[]) => void;
   onOpenProfiles: () => void;
   onOpenRewards: (tab?: RewardsTabId) => void;
+  onlineStats?: GlobalOnlineStats;
+  onlineCountry?: CountryCode;
+  isSearchingMatch?: boolean;
+  pendingSocialCount?: number;
+  onChangeCountry?: (country: CountryCode) => void;
   onCreateOnlineRoom: (params: {
     name: string;
     token: TokenId;
@@ -104,7 +112,12 @@ interface MainMenuProps {
     title: string;
   }) => void;
   onJoinOnlineRoom: (params: { code: string; name: string; token: TokenId }) => void;
-  onQuickMatch: (params: { name: string; token: TokenId; maxPlayers?: 2 | 3 | 4 | 5 | 6 }) => void;
+  onQuickMatch: (params: {
+    name: string;
+    token: TokenId;
+    maxPlayers?: 2 | 3 | 4 | 5 | 6;
+    fillWithAI?: boolean;
+  }) => void;
   onRefreshPublicRooms: () => void;
   onUpdateOnlineLobby: (patch: {
     name?: string;
@@ -127,6 +140,10 @@ interface MainMenuProps {
   onSetPttHeld?: (held: boolean) => void;
   onTogglePeerMute?: (clientId: string) => void;
   onTogglePeerBlock?: (clientId: string) => void;
+  onReportPeer?: (
+    peer: { clientId: string; playerId?: string; name: string },
+    reason: string
+  ) => void;
   onToggleMic: () => void;
   onToggleMuteMic: () => void;
   onChangeVoiceVolume: (vol: number) => void;
@@ -238,6 +255,11 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onStartNewGame,
   onOpenProfiles,
   onOpenRewards,
+  onlineStats = { onlinePlayersCount: 0, activeRoomsCount: 0, openPublicRoomsCount: 0 },
+  onlineCountry = 'TN',
+  isSearchingMatch = false,
+  pendingSocialCount = 0,
+  onChangeCountry,
   onCreateOnlineRoom,
   onJoinOnlineRoom,
   onQuickMatch,
@@ -256,6 +278,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onSetPttHeld,
   onTogglePeerMute,
   onTogglePeerBlock,
+  onReportPeer,
   onToggleMic,
   onToggleMuteMic,
   onChangeVoiceVolume,
@@ -295,6 +318,20 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   const [onlineIsPublic, setOnlineIsPublic] = useState(true);
   const [onlineRoomTitle, setOnlineRoomTitle] = useState('');
   const [copiedInvite, setCopiedInvite] = useState<'code' | 'link' | null>(null);
+  const [quickMatchFillAI, setQuickMatchFillAI] = useState(true);
+  const onlineSectionRef = useRef<HTMLElement | null>(null);
+  const countryFlag =
+    COUNTRY_OPTIONS.find((c) => c.code === onlineCountry)?.flag || '🇹🇳';
+  const equippedTitleMeta = progression?.equippedTitle
+    ? PLAYER_TITLES[progression.equippedTitle]
+    : PLAYER_TITLES.rookie;
+
+  const focusOnlineHub = () => {
+    setSetupMode('online');
+    window.setTimeout(() => {
+      onlineSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
 
   useEffect(() => {
     if (initialRoomCode) {
@@ -558,7 +595,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   : 'Play Online',
               icon: Globe,
               accent: 'bg-[#164E9F] text-white border-[#164E9F]',
-              onClick: () => setSetupMode('online'),
+              onClick: focusOnlineHub,
             },
             {
               id: 'play-friends',
@@ -582,7 +619,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   : 'Create Room',
               icon: Sparkles,
               accent: 'bg-white text-slate-900 border-slate-200 hover:bg-slate-50',
-              onClick: () => setSetupMode('online'),
+              onClick: focusOnlineHub,
             },
             {
               id: 'quick-match',
@@ -594,12 +631,15 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   : 'Quick Match',
               icon: Zap,
               accent: 'bg-emerald-700 text-white border-emerald-700 hover:bg-emerald-800',
-              onClick: () =>
+              onClick: () => {
+                focusOnlineHub();
                 onQuickMatch({
                   name: onlineName.trim() || 'Hannibal',
                   token: onlineToken,
                   maxPlayers: onlineMaxPlayers,
-                }),
+                  fillWithAI: quickMatchFillAI,
+                });
+              },
             },
             {
               id: 'mini-games',
@@ -628,13 +668,24 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             {
               id: 'friends-chat',
               label:
-                language === 'ar'
+                pendingSocialCount > 0
+                  ? `${
+                      language === 'ar'
+                        ? 'الأصدقاء'
+                        : language === 'fr'
+                        ? 'Amis'
+                        : 'Friends'
+                    } (${pendingSocialCount})`
+                  : language === 'ar'
                   ? 'الأصدقاء والدردشة'
                   : language === 'fr'
                   ? 'Amis & Chat'
                   : 'Friends & Chat',
               icon: MessageSquare,
-              accent: 'bg-white text-slate-900 border-slate-200 hover:bg-slate-50',
+              accent:
+                pendingSocialCount > 0
+                  ? 'bg-amber-100 text-amber-950 border-amber-300 hover:bg-amber-200'
+                  : 'bg-white text-slate-900 border-slate-200 hover:bg-slate-50',
               onClick: () => onOpenFriendsChat?.(),
             },
             {
@@ -780,7 +831,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         </section>
 
         {/* Match Setup Panel (Local + Online Multiplayer & Live Voice Chat) */}
-        <section className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-5">
+        <section
+          ref={onlineSectionRef}
+          className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-5"
+        >
           {/* Mode Switcher Tabs */}
           <div className="grid grid-cols-2 gap-1.5 p-1.5 bg-slate-100 rounded-2xl">
             <button
@@ -960,9 +1014,40 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           ) : !onlineRoom ? (
             /* Online Multiplayer Create or Join Panel */
             <div className="space-y-4">
-              {/* Your Online Identity */}
+              {/* Live Global Online Telemetry Strip */}
+              <div className="px-3.5 py-2.5 rounded-2xl bg-[#0F172A] text-white flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 font-extrabold">
+                  <Globe className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span className="tabular-nums">
+                    {onlineStats.onlinePlayersCount}{' '}
+                    {language === 'ar' ? 'متصل الآن' : language === 'fr' ? 'en ligne' : 'Online'}
+                  </span>
+                  <span className="text-slate-500">·</span>
+                  <span className="tabular-nums text-amber-300">
+                    {onlineStats.activeRoomsCount}{' '}
+                    {language === 'ar' ? 'غرفة نشطة' : language === 'fr' ? 'salons' : 'Rooms'}
+                  </span>
+                </div>
+                <span
+                  className={`font-bold ${
+                    wsConnected ? 'text-emerald-300' : 'text-amber-300'
+                  }`}
+                >
+                  {wsConnected
+                    ? language === 'ar'
+                      ? 'متصل بالسيرفر المباشر'
+                      : language === 'fr'
+                      ? 'Serveur direct prêt'
+                      : 'Live Server Ready'
+                    : language === 'ar'
+                    ? 'استعداد للاتصال...'
+                    : 'Ready on launch'}
+                </span>
+              </div>
+
+              {/* Your Online Identity (Name, Country Flag, Equipped Title & Token) */}
               <div className="p-3.5 rounded-2xl bg-[#FAF7F0] border border-slate-200 space-y-3">
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <TokenAvatar token={onlineToken} size="md" language={language} />
                   <input
                     type="text"
@@ -970,9 +1055,38 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     maxLength={18}
                     onChange={(e) => setOnlineName(e.target.value)}
                     placeholder={t.playerName}
-                    className="flex-1 min-h-[44px] px-3 rounded-xl bg-white border border-slate-300 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#164E9F]"
+                    className="flex-1 min-w-[140px] min-h-[44px] px-3 rounded-xl bg-white border border-slate-300 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#164E9F]"
                   />
+                  {onChangeCountry && (
+                    <select
+                      value={onlineCountry}
+                      onChange={(e) => onChangeCountry(e.target.value as CountryCode)}
+                      aria-label="Country"
+                      className="min-h-[44px] px-2.5 rounded-xl bg-white border border-slate-300 text-xs font-extrabold text-slate-800"
+                    >
+                      {COUNTRY_OPTIONS.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.flag} {c.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
+
+                {progression && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span
+                      className="px-2 py-0.5 rounded-md font-extrabold text-white"
+                      style={{ backgroundColor: equippedTitleMeta.badgeColor }}
+                    >
+                      {countryFlag} {equippedTitleMeta.name[language]}
+                    </span>
+                    <span className="text-slate-600 font-bold tabular-nums">
+                      Lv.{progression.level} · {progression.wins}W / {progression.losses || 0}L
+                    </span>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center gap-1.5">
                   {ALL_TOKENS.map((tk) => {
                     const selected = onlineToken === tk;
@@ -1005,25 +1119,57 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               )}
 
               {/* Quick Match Public Matchmaking Banner */}
-              <button
-                type="button"
-                onClick={() =>
-                  onQuickMatch({
-                    name: onlineName.trim() || 'Hannibal',
-                    token: onlineToken,
-                  })
-                }
-                className="w-full p-4 rounded-2xl bg-gradient-to-r from-[#164E9F] to-[#0F766E] text-white shadow-md hover:brightness-105 active:scale-[0.99] transition-all flex items-center justify-between gap-3 text-start"
-              >
-                <div>
-                  <p className="font-display font-extrabold text-sm sm:text-base flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-amber-300" />
-                    <span>{mp.quickMatch}</span>
-                  </p>
-                  <p className="text-[11px] text-blue-100 mt-0.5">{mp.quickMatchDesc}</p>
-                </div>
-                <Play className="w-5 h-5 fill-current text-amber-300 shrink-0" />
-              </button>
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-[#164E9F] to-[#0F766E] text-white shadow-md space-y-2.5">
+                <button
+                  type="button"
+                  disabled={isSearchingMatch}
+                  onClick={() =>
+                    onQuickMatch({
+                      name: onlineName.trim() || 'Hannibal',
+                      token: onlineToken,
+                      maxPlayers: onlineMaxPlayers,
+                      fillWithAI: quickMatchFillAI,
+                    })
+                  }
+                  className="w-full flex items-center justify-between gap-3 text-start disabled:opacity-75"
+                >
+                  <div>
+                    <p className="font-display font-extrabold text-sm sm:text-base flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-amber-300" />
+                      <span>
+                        {isSearchingMatch
+                          ? language === 'ar'
+                            ? 'جاري البحث عن مباراة...'
+                            : language === 'fr'
+                            ? 'Recherche de partie...'
+                            : 'Searching for Match...'
+                          : mp.quickMatch}
+                      </span>
+                    </p>
+                    <p className="text-[11px] text-blue-100 mt-0.5">{mp.quickMatchDesc}</p>
+                  </div>
+                  {isSearchingMatch ? (
+                    <RefreshCw className="w-5 h-5 text-amber-300 animate-spin shrink-0" />
+                  ) : (
+                    <Play className="w-5 h-5 fill-current text-amber-300 shrink-0" />
+                  )}
+                </button>
+                <label className="pt-2 border-t border-white/15 flex items-center gap-2 text-[11px] font-semibold text-blue-50 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={quickMatchFillAI}
+                    onChange={(e) => setQuickMatchFillAI(e.target.checked)}
+                    className="rounded accent-amber-400"
+                  />
+                  <span>
+                    {language === 'ar'
+                      ? 'إكمال المقاعد الفارغة بالذكاء الاصطناعي (أو أزل التحديد للانتظار مع لاعبين حقيقيين)'
+                      : language === 'fr'
+                      ? 'Compléter avec IA si besoin (décocher pour humains uniquement)'
+                      : 'Fill open seats with AI (uncheck to wait for real opponents)'}
+                  </span>
+                </label>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* Create Room Card */}
@@ -1157,32 +1303,38 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   <p className="text-xs text-slate-500 py-2 text-center">{mp.noPublicRooms}</p>
                 ) : (
                   <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                    {publicRooms.map((rm) => (
-                      <div
-                        key={rm.code}
-                        className="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-xs font-extrabold text-slate-900 truncate">{rm.title}</p>
-                          <p className="text-[10px] text-slate-500 tabular-nums">
-                            {rm.hostName} · {rm.code} · {rm.playerCount}/{rm.maxPlayers}P
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onJoinOnlineRoom({
-                              code: rm.code,
-                              name: onlineName.trim() || 'Guest',
-                              token: onlineToken,
-                            })
-                          }
-                          className="min-h-[34px] px-3 rounded-lg bg-[#164E9F] text-white text-xs font-extrabold hover:bg-[#123d7e] shrink-0"
+                    {publicRooms.map((rm) => {
+                      const rmFlag =
+                        COUNTRY_OPTIONS.find((c) => c.code === rm.hostCountry)?.flag || '🇹🇳';
+                      return (
+                        <div
+                          key={rm.code}
+                          className="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2"
                         >
-                          {mp.joinBtn}
-                        </button>
-                      </div>
-                    ))}
+                          <div className="min-w-0">
+                            <p className="text-xs font-extrabold text-slate-900 truncate">
+                              {rmFlag} {rm.title}
+                            </p>
+                            <p className="text-[10px] text-slate-500 tabular-nums">
+                              {rm.hostName} · {rm.code} · {rm.playerCount}/{rm.maxPlayers}P
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onJoinOnlineRoom({
+                                code: rm.code,
+                                name: onlineName.trim() || 'Guest',
+                                token: onlineToken,
+                              })
+                            }
+                            className="min-h-[34px] px-3 rounded-lg bg-[#164E9F] text-white text-xs font-extrabold hover:bg-[#123d7e] shrink-0"
+                          >
+                            {mp.joinBtn}
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -1337,6 +1489,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                         <TokenAvatar token={peer.token} size="sm" language={language} active={isMe} />
                         <div className="min-w-0">
                           <p className="text-sm font-bold text-slate-900 truncate">
+                            {COUNTRY_OPTIONS.find((c) => c.code === peer.country)?.flag || '🇹🇳'}{' '}
                             {peer.name}{' '}
                             {peer.isHost && (
                               <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#164E9F]/15 text-[#164E9F] font-extrabold">
@@ -1345,6 +1498,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                             )}
                           </p>
                           <p className="text-[11px] text-slate-500">
+                            {peer.equippedTitle && PLAYER_TITLES[peer.equippedTitle]
+                              ? `${PLAYER_TITLES[peer.equippedTitle].name[language]} · `
+                              : ''}
                             {TOKEN_META[peer.token].name[language]}
                           </p>
                         </div>
@@ -1428,10 +1584,15 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 messages={onlineRoom.chatMessages || []}
                 privateMessages={privateMessages}
                 peers={onlineRoom.peers}
+                mutedPeerIds={mutedPeerIds}
                 blockedPeerIds={blockedPeerIds}
+                roomCode={onlineRoom.code}
                 myClientId={myClientId}
                 onSendMessage={onSendChat}
                 onSendPrivateMessage={onSendPrivateMessage}
+                onMutePeer={onTogglePeerMute}
+                onBlockPeer={onTogglePeerBlock}
+                onReportPeer={onReportPeer}
               />
 
               {onlineRoom.hostClientId === myClientId ? (

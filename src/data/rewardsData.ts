@@ -2,12 +2,14 @@ import {
   AccessoryId,
   AchievementId,
   CharacterSkinId,
+  CountryCode,
   DiceSkinId,
   LocalizedText,
   MissionId,
   MysteryBoxTier,
   OutfitStyleId,
   PetCompanionId,
+  PlayerTitleId,
   WeeklyMissionId,
   WheelSliceConfig,
 } from '../types/game';
@@ -336,7 +338,69 @@ export const ACHIEVEMENT_META: Record<
     title: { en: 'Rent Collector', fr: 'Roi du Loyer', ar: 'جابي الإيجارات' },
     desc: { en: 'Collect rent 8 times.', fr: 'Encaissez 8 loyers.', ar: 'اجمع الإيجار 8 مرات.' },
   },
+  champion_5: {
+    title: { en: 'Grand Champion', fr: 'Grand Champion', ar: 'بطل الأبطال' },
+    desc: { en: 'Win 5 Monopoly Tunisia matches.', fr: 'Remportez 5 parties.', ar: 'فُز بـ 5 مباريات في مونوبولي تونس.' },
+  },
+  gift_giver: {
+    title: { en: 'Tunisian Hospitality', fr: 'Hospitalité Tunisienne', ar: 'كرم الضيافة' },
+    desc: { en: 'Send a gift to a friend.', fr: 'Envoyez un cadeau à un ami.', ar: 'أرسل هدية إلى صديق.' },
+  },
 };
+
+export const PLAYER_TITLES: Record<
+  PlayerTitleId,
+  { name: LocalizedText; badgeColor: string; hint: LocalizedText }
+> = {
+  rookie: {
+    name: { en: 'Carthage Traveler', fr: 'Voyageur de Carthage', ar: 'مسافر قرطاج' },
+    badgeColor: '#475569',
+    hint: { en: 'Starter title', fr: 'Titre de départ', ar: 'لقب البداية' },
+  },
+  bey: {
+    name: { en: 'Bey of the Medina', fr: 'Bey de la Médina', ar: 'باي المدينة' },
+    badgeColor: '#C8102E',
+    hint: { en: 'Win 1 match', fr: 'Gagner 1 partie', ar: 'فُز بمباراة واحدة' },
+  },
+  property_king: {
+    name: { en: 'Medina Landlord', fr: 'Roi de l’Immobilier', ar: 'ملك العقارات' },
+    badgeColor: '#164E9F',
+    hint: { en: 'Buy 10 properties', fr: 'Acheter 10 propriétés', ar: 'اشترِ 10 عقارات' },
+  },
+  tycoon: {
+    name: { en: 'Tunisian Tycoon', fr: 'Magnat Tunisien', ar: 'مليونير تونس' },
+    badgeColor: '#C58B2A',
+    hint: { en: 'Reach 2,500 TND worth', fr: 'Atteindre 2 500 TND', ar: 'حقق ثروة 2500 د.ت' },
+  },
+  carthage_legend: {
+    name: { en: 'Legend of Carthage', fr: 'Légende de Carthage', ar: 'أسطورة قرطاج' },
+    badgeColor: '#7C3AED',
+    hint: { en: 'Win 5 matches', fr: 'Gagner 5 parties', ar: 'فُز بـ 5 مباريات' },
+  },
+  generous_host: {
+    name: { en: 'Generous Companion', fr: 'Compagnon Généreux', ar: 'صديق كريم' },
+    badgeColor: '#059669',
+    hint: { en: 'Send a gift to a friend', fr: 'Offrir un cadeau', ar: 'أرسل هدية لصديق' },
+  },
+  tourney_champ: {
+    name: { en: 'Arena Champion', fr: 'Champion d’Arène', ar: 'بطل البطولة' },
+    badgeColor: '#B45309',
+    hint: { en: 'Win a tournament duel or cup', fr: 'Gagner un tournoi', ar: 'اربح مبارزة أو بطولة' },
+  },
+};
+
+export const COUNTRY_OPTIONS: Array<{ code: CountryCode; flag: string; label: string }> = [
+  { code: 'TN', flag: '🇹🇳', label: 'Tunisia' },
+  { code: 'DZ', flag: '🇩🇿', label: 'Algeria' },
+  { code: 'MA', flag: '🇲🇦', label: 'Morocco' },
+  { code: 'FR', flag: '🇫🇷', label: 'France' },
+  { code: 'EG', flag: '🇪🇬', label: 'Egypt' },
+  { code: 'LY', flag: '🇱🇾', label: 'Libya' },
+  { code: 'SA', flag: '🇸🇦', label: 'Saudi Arabia' },
+  { code: 'DE', flag: '🇩🇪', label: 'Germany' },
+  { code: 'IT', flag: '🇮🇹', label: 'Italy' },
+  { code: 'GLOBAL', flag: '🌍', label: 'Global' },
+];
 
 export const SEASONAL_TIERS = [
   { tier: 1, pointsRequired: 50, coins: 200, diamonds: 4 },

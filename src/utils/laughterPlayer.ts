@@ -170,9 +170,6 @@ class LaughterAudioController {
         this.activeAudio = null;
       }
       this.isPlaying = false;
-      if (this.enabled) {
-        this.scheduleNext(false);
-      }
     };
 
     audio.onended = handleFinished;
@@ -221,9 +218,6 @@ class LaughterAudioController {
   }
 
   public updateConfig(next: LaughterConfig) {
-    const prevEnabled = this.enabled;
-    const prevEffective = this.getEffectiveVolume();
-
     this.enabled = next.enabled;
     this.masterMuted = next.masterMuted;
     this.laughterMuted = next.laughterMuted;
@@ -249,12 +243,6 @@ class LaughterAudioController {
     }
 
     this.ensurePoolLoaded();
-
-    if ((!prevEnabled || prevEffective <= 0) && this.enabled && nextEffective > 0) {
-      if (!this.isPlaying && this.timerId === null) {
-        this.scheduleNext(true);
-      }
-    }
   }
 
   public dispose() {

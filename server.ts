@@ -7,6 +7,7 @@ import cookieParser from 'cookie-parser';
 import { createServer as createViteServer } from 'vite';
 import { MultiplayerServer } from './server/multiplayerServer.ts';
 import { ProgressionStore } from './server/progressionStore.ts';
+import { SocialStore } from './server/socialStore.ts';
 import {
   ACCESSORY_ITEMS,
   CHARACTER_SKINS,
@@ -792,6 +793,7 @@ app.get('/api/music/spotify-oembed', async (req, res) => {
 const httpServer = http.createServer(app);
 const multiplayerServer = new MultiplayerServer(httpServer);
 const progressionStore = new ProgressionStore();
+const socialStore = new SocialStore(progressionStore);
 
 // 12. Real-Time Multiplayer ICE Servers (STUN + optional TURN) & Room Status
 app.get('/api/multiplayer/ice-servers', (_req, res) => {
@@ -811,6 +813,10 @@ app.get('/api/multiplayer/ice-servers', (_req, res) => {
     });
   }
   res.json({ iceServers });
+});
+
+app.get('/api/multiplayer/stats', (_req, res) => {
+  res.json(multiplayerServer.getGlobalStats());
 });
 
 app.get('/api/multiplayer/public-rooms', (_req, res) => {
@@ -848,6 +854,8 @@ app.post('/api/progression/:playerId/sync', (req, res) => {
   const result = progressionStore.updateProfileAndSkins(req.params['playerId'], readOwnerKey(req), {
     name: typeof req.body?.name === 'string' ? req.body.name : undefined,
     token: req.body?.token,
+    country: req.body?.country,
+    equippedTitle: req.body?.equippedTitle,
     equippedCharacterSkin: req.body?.equippedCharacterSkin,
     equippedDiceSkin: req.body?.equippedDiceSkin,
     equippedOutfit: req.body?.equippedOutfit,
@@ -1032,6 +1040,127 @@ app.post('/api/progression/:playerId/match-result', (req, res) => {
 app.get('/api/leaderboard', (req, res) => {
   const playerId = typeof req.query['playerId'] === 'string' ? req.query['playerId'] : undefined;
   res.json(progressionStore.getLeaderboard(playerId));
+});
+
+// 14. Persistent Social Friends, Gifts, Challenges & Moderation Reports
+app.get('/api/social/:playerId/state', (req, res) => {
+  const result = socialStore.getState(
+    req.params['playerId'],
+    readOwnerKey(req),
+    multiplayerServer.getOnlinePlayerIds()
+  );
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.json(result.state);
+});
+
+app.post('/api/social/:playerId/friends/add', (req, res) => {
+  const result = socialStore.addFriend(
+    req.params['playerId'],
+    readOwnerKey(req),
+    String(req.body?.query || '')
+  );
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.json({ ok: true, addedFriendId: result.addedFriendId });
+});
+
+app.post('/api/social/:playerId/friends/remove', (req, res) => {
+  const result = socialStore.removeFriend(
+    req.params['playerId'],
+    readOwnerKey(req),
+    String(req.body?.targetId || '')
+  );
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/social/:playerId/friends/block', (req, res) => {
+  const result = socialStore.toggleBlockFriend(
+    req.params['playerId'],
+    readOwnerKey(req),
+    String(req.body?.targetId || '')
+  );
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.json({ ok: true, blocked: result.blocked });
+});
+
+app.post('/api/social/:playerId/gift', (req, res) => {
+  const bundle = req.body?.bundle === 'diamond_box' ? 'diamond_box' : 'coins_bag';
+  const result = socialStore.sendGift(req.params['playerId'], readOwnerKey(req), {
+    toPlayerId: String(req.body?.toPlayerId || ''),
+    bundle,
+    note: typeof req.body?.note === 'string' ? req.body.note : undefined,
+  });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error, progression: result.progression });
+    return;
+  }
+  res.json({ ok: true, gift: result.gift, progression: result.progression });
+});
+
+app.post('/api/social/:playerId/gift/claim', (req, res) => {
+  const result = socialStore.claimGift(
+    req.params['playerId'],
+    readOwnerKey(req),
+    String(req.body?.giftId || '')
+  );
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.json({ ok: true, progression: result.progression });
+});
+
+app.post('/api/social/:playerId/challenge', (req, res) => {
+  const result = socialStore.sendChallenge(req.params['playerId'], readOwnerKey(req), {
+    toPlayerId: String(req.body?.toPlayerId || ''),
+    roomCode: String(req.body?.roomCode || ''),
+  });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.json({ ok: true, challenge: result.challenge });
+});
+
+app.post('/api/social/:playerId/challenge/respond', (req, res) => {
+  const action = req.body?.action === 'accepted' ? 'accepted' : 'declined';
+  const result = socialStore.respondChallenge(
+    req.params['playerId'],
+    readOwnerKey(req),
+    String(req.body?.challengeId || ''),
+    action
+  );
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.json({ ok: true, challenge: result.challenge });
+});
+
+app.post('/api/social/:playerId/report', (req, res) => {
+  const result = socialStore.reportPlayer(req.params['playerId'], readOwnerKey(req), {
+    targetId: String(req.body?.targetId || ''),
+    targetName: typeof req.body?.targetName === 'string' ? req.body.targetName : undefined,
+    reason: String(req.body?.reason || ''),
+    roomCode: typeof req.body?.roomCode === 'string' ? req.body.roomCode : undefined,
+  });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.json({ ok: true, report: result.report });
 });
 
 async function startServer() {

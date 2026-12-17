@@ -7,10 +7,12 @@ import type {
   CharacterSkinId,
   ChatMessage,
   CoopMissionState,
+  CountryCode,
   EmoteId,
   GameState,
   OutfitStyleId,
   PetCompanionId,
+  PlayerTitleId,
   PublicRoomSummary,
   RoomPeer,
   RoomState,
@@ -53,6 +55,27 @@ const VALID_ACCESSORIES: ReadonlySet<AccessoryId> = new Set([
 ]);
 const VALID_EMOTES: ReadonlySet<EmoteId> = new Set(['dance', 'laugh', 'wave', 'victory']);
 const VALID_DIFFICULTIES: ReadonlySet<AIDifficulty> = new Set(['casual', 'strategist', 'tycoon']);
+const VALID_COUNTRIES: ReadonlySet<CountryCode> = new Set([
+  'TN',
+  'FR',
+  'DZ',
+  'MA',
+  'EG',
+  'LY',
+  'SA',
+  'DE',
+  'IT',
+  'GLOBAL',
+]);
+const VALID_TITLES: ReadonlySet<PlayerTitleId> = new Set([
+  'rookie',
+  'bey',
+  'tycoon',
+  'carthage_legend',
+  'generous_host',
+  'property_king',
+  'tourney_champ',
+]);
 const SEAT_IDS = ['p_1', 'p_2', 'p_3', 'p_4', 'p_5', 'p_6'] as const;
 
 interface ServerPeer extends RoomPeer {
@@ -84,7 +107,20 @@ interface ServerRoom {
 interface SocketMeta {
   clientId: string | null;
   roomCode: string | null;
+  playerId: string | null;
   alive: boolean;
+}
+
+function sanitizeCountry(raw: unknown, fallback: CountryCode = 'TN'): CountryCode {
+  return typeof raw === 'string' && VALID_COUNTRIES.has(raw as CountryCode)
+    ? (raw as CountryCode)
+    : fallback;
+}
+
+function sanitizeTitle(raw: unknown, fallback: PlayerTitleId = 'rookie'): PlayerTitleId {
+  return typeof raw === 'string' && VALID_TITLES.has(raw as PlayerTitleId)
+    ? (raw as PlayerTitleId)
+    : fallback;
 }
 
 function sanitizeName(raw: unknown, fallback: string): string {
@@ -169,8 +205,11 @@ function serializeRoom(room: ServerRoom): RoomState {
     peers: room.peers.map((p) => ({
       clientId: p.clientId,
       seatPlayerId: p.seatPlayerId,
+      playerId: p.playerId,
       name: p.name,
       token: p.token,
+      country: p.country || 'TN',
+      equippedTitle: p.equippedTitle || 'rookie',
       isHost: p.clientId === room.hostClientId,
       micEnabled: p.micEnabled,
       muted: p.muted,
@@ -236,7 +275,9 @@ export class MultiplayerServer {
     });
 
     this.wss.on('connection', (ws) => {
-      this.socketMeta.set(ws, { clientId: null, roomCode: null, alive: true });
+      this.socketMeta.set(ws, { clientId: null, roomCode: null, playerId: null, alive: true });
+      this.send(ws, { type: 'online:stats', ...this.getGlobalStats() });
+      this.broadcastGlobalStats();
 
       ws.on('pong', () => {
         const meta = this.socketMeta.get(ws);
@@ -256,6 +297,7 @@ export class MultiplayerServer {
 
       ws.on('close', () => {
         this.handleDisconnect(ws);
+        this.broadcastGlobalStats();
       });
 
       ws.on('error', () => {
@@ -301,6 +343,48 @@ export class MultiplayerServer {
     };
   }
 
+  public getGlobalStats(): {
+    onlinePlayersCount: number;
+    activeRoomsCount: number;
+    openPublicRoomsCount: number;
+  } {
+    let openSockets = 0;
+    this.wss.clients.forEach((c) => {
+      if (c.readyState === WebSocket.OPEN) openSockets += 1;
+    });
+    const publicRooms = this.getPublicRooms();
+    return {
+      onlinePlayersCount: Math.max(openSockets, this.getOnlinePlayerIds().size),
+      activeRoomsCount: this.rooms.size,
+      openPublicRoomsCount: publicRooms.length,
+    };
+  }
+
+  public getOnlinePlayerIds(): Set<string> {
+    const ids = new Set<string>();
+    this.wss.clients.forEach((c) => {
+      if (c.readyState !== WebSocket.OPEN) return;
+      const m = this.socketMeta.get(c);
+      if (m?.playerId) ids.add(m.playerId);
+    });
+    for (const room of this.rooms.values()) {
+      for (const peer of room.peers) {
+        if (peer.connected && peer.playerId) ids.add(peer.playerId);
+      }
+    }
+    return ids;
+  }
+
+  private broadcastGlobalStats() {
+    const stats = this.getGlobalStats();
+    const payload = JSON.stringify({ type: 'online:stats', ...stats });
+    this.wss.clients.forEach((c) => {
+      if (c.readyState === WebSocket.OPEN) {
+        c.send(payload);
+      }
+    });
+  }
+
   public getPublicRooms(): PublicRoomSummary[] {
     const list: PublicRoomSummary[] = [];
     for (const room of this.rooms.values()) {
@@ -311,6 +395,7 @@ export class MultiplayerServer {
           code: room.code,
           title: room.title,
           hostName: host?.name || 'Host',
+          hostCountry: host?.country || 'TN',
           playerCount: room.peers.length,
           maxPlayers: room.maxPlayers,
           fillWithAI: room.fillWithAI,
@@ -409,8 +494,18 @@ export class MultiplayerServer {
     if (!meta) return;
 
     switch (msg['type']) {
+      case 'presence:hello': {
+        if (typeof msg['playerId'] === 'string') {
+          meta.playerId = msg['playerId'].replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) || null;
+        }
+        this.send(ws, { type: 'online:stats', ...this.getGlobalStats() });
+        this.broadcastGlobalStats();
+        return;
+      }
+
       case 'room:list_public': {
         this.send(ws, { type: 'public:rooms', rooms: this.getPublicRooms() });
+        this.send(ws, { type: 'online:stats', ...this.getGlobalStats() });
         return;
       }
 
@@ -449,12 +544,20 @@ export class MultiplayerServer {
             : crypto.randomBytes(16).toString('hex');
         const maxPlayers = sanitizeMaxPlayers(msg['maxPlayers'], 4);
         const hostName = sanitizeName(msg['name'], 'Hannibal Barca');
+        const cleanPlayerId =
+          typeof msg['playerId'] === 'string'
+            ? msg['playerId'].replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64)
+            : undefined;
+        if (cleanPlayerId) meta.playerId = cleanPlayerId;
 
         const hostPeer: ServerPeer = {
           clientId,
           seatPlayerId: 'p_1',
+          playerId: cleanPlayerId,
           name: hostName,
           token: sanitizeToken(msg['token'], 'carthage'),
+          country: sanitizeCountry(msg['country'], 'TN'),
+          equippedTitle: sanitizeTitle(msg['equippedTitle'], 'rookie'),
           isHost: true,
           micEnabled: false,
           muted: false,
@@ -503,6 +606,7 @@ export class MultiplayerServer {
           room: serializeRoom(room),
           gameState: null,
         });
+        this.broadcastGlobalStats();
         return;
       }
 
@@ -592,11 +696,20 @@ export class MultiplayerServer {
 
         const clientId = crypto.randomBytes(8).toString('hex');
         const newReconnectKey = reconnectKey || crypto.randomBytes(16).toString('hex');
+        const cleanPlayerId =
+          typeof msg['playerId'] === 'string'
+            ? msg['playerId'].replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64)
+            : undefined;
+        if (cleanPlayerId) meta.playerId = cleanPlayerId;
+
         const peer: ServerPeer = {
           clientId,
           seatPlayerId: nextSeat,
+          playerId: cleanPlayerId,
           name: sanitizeName(msg['name'], `Player ${room.peers.length + 1}`),
           token: assignedToken,
+          country: sanitizeCountry(msg['country'], 'TN'),
+          equippedTitle: sanitizeTitle(msg['equippedTitle'], 'rookie'),
           isHost: false,
           micEnabled: false,
           muted: false,
@@ -625,6 +738,7 @@ export class MultiplayerServer {
           gameState: room.gameState,
         });
         this.broadcastRoom(room, { type: 'room:update', room: serializeRoom(room) }, clientId);
+        this.broadcastGlobalStats();
         return;
       }
 
@@ -645,6 +759,12 @@ export class MultiplayerServer {
         }
         if (typeof msg['token'] === 'string') {
           peer.token = sanitizeToken(msg['token'], peer.token);
+        }
+        if (typeof msg['country'] === 'string') {
+          peer.country = sanitizeCountry(msg['country'], peer.country || 'TN');
+        }
+        if (typeof msg['equippedTitle'] === 'string') {
+          peer.equippedTitle = sanitizeTitle(msg['equippedTitle'], peer.equippedTitle || 'rookie');
         }
         if (typeof msg['characterSkin'] === 'string') {
           peer.characterSkin = sanitizeSkin(msg['characterSkin'], peer.characterSkin);
@@ -762,7 +882,8 @@ export class MultiplayerServer {
         return;
       }
 
-      case 'room:start_game': {
+      case 'room:start_game':
+      case 'room:rematch': {
         if (!meta.roomCode || !meta.clientId) return;
         const room = this.rooms.get(meta.roomCode);
         if (!room || room.hostClientId !== meta.clientId) return;
@@ -770,7 +891,7 @@ export class MultiplayerServer {
         if (!gameState || !Array.isArray(gameState.players)) return;
 
         room.started = true;
-        room.stateVersion = 1;
+        room.stateVersion = msg['type'] === 'room:rematch' ? room.stateVersion + 1 : 1;
         room.gameState = gameState;
         room.updatedAt = Date.now();
 

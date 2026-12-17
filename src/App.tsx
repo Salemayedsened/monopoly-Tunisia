@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Briefcase,
@@ -17,14 +17,9 @@ import {
   MessageSquare,
   Mic,
   MicOff,
-  Music2,
-  Pause,
-  Play,
   RotateCcw,
   Settings,
   ShoppingBag,
-  SkipBack,
-  SkipForward,
   Smartphone,
   Smile,
   Sparkles,
@@ -36,7 +31,6 @@ import {
 import { AuctionModal } from './components/AuctionModal';
 import { CardModal } from './components/CardModal';
 import { ChatPanel } from './components/ChatPanel';
-import { FriendsChatModal } from './components/FriendsChatModal';
 import { BoardParticleEvent, CashToast, GameBoard3D } from './components/GameBoard3D';
 import { MainMenu, PlayerSetupDraft } from './components/MainMenu';
 import { MatchRewardsModal } from './components/MatchRewardsModal';
@@ -44,41 +38,64 @@ import { MicPermissionModal } from './components/MicPermissionModal';
 import { PortfolioDrawer } from './components/PortfolioDrawer';
 import { ProfilesModal } from './components/ProfilesModal';
 import { PropertyModal } from './components/PropertyModal';
-import { RewardsHubModal, RewardsTabId } from './components/RewardsHubModal';
+import type { RewardsTabId } from './components/RewardsHubModal';
 import { SettingsModal } from './components/SettingsModal';
-import { SmartphoneOverlay } from './components/SmartphoneOverlay';
 import { TokenAvatar } from './components/TokenAvatar';
-import { TournamentsModal } from './components/TournamentsModal';
-import {
-  ActivityRewardPayload,
-  TunisianActivitiesModal,
-} from './components/TunisianActivitiesModal';
+import type { ActivityRewardPayload } from './components/TunisianActivitiesModal';
 import { TunisianEventModal } from './components/TunisianEventModal';
 import { VoiceChatBar } from './components/VoiceChatBar';
 import { WelcomeSplash } from './components/WelcomeSplash';
 import {
+  GlobalOnlineStats,
   MicPermissionStatus,
   MultiplayerVoiceClient,
   VoiceErrorCode,
 } from './lib/multiplayerClient';
 import {
+  addFriendApi,
   buyOrEquipCosmeticApi,
   buyOrEquipSkinApi,
   claimAchievementReward,
   claimDailyLoginReward,
+  claimGiftApi,
   claimMissionReward,
   claimSeasonTierApi,
   claimWeeklyMissionReward,
   fetchLeaderboard,
   fetchProgression,
+  fetchSocialState,
   getOrCreateDevicePlayerIdentity,
   openMysteryBoxApi,
   recordMatchResultApi,
   recordTournamentWinApi,
+  removeFriendApi,
   reportMissionEvent,
+  reportPlayerApi,
+  respondChallengeApi,
+  sendChallengeApi,
+  sendGiftApi,
   spinLuckyWheel,
   syncProgressionProfile,
+  toggleBlockFriendApi,
 } from './lib/progressionClient';
+
+const FriendsChatModal = lazy(() =>
+  import('./components/FriendsChatModal').then((m) => ({ default: m.FriendsChatModal }))
+);
+const RewardsHubModal = lazy(() =>
+  import('./components/RewardsHubModal').then((m) => ({ default: m.RewardsHubModal }))
+);
+const SmartphoneOverlay = lazy(() =>
+  import('./components/SmartphoneOverlay').then((m) => ({ default: m.SmartphoneOverlay }))
+);
+const TournamentsModal = lazy(() =>
+  import('./components/TournamentsModal').then((m) => ({ default: m.TournamentsModal }))
+);
+const TunisianActivitiesModal = lazy(() =>
+  import('./components/TunisianActivitiesModal').then((m) => ({
+    default: m.TunisianActivitiesModal,
+  }))
+);
 import { ParticleBurstKind } from './three/particles3d';
 import { getSquareRegion } from './three/weather3d';
 import { BOARD_SQUARES, GROUP_COLORS, SURPRISE_CARDS } from './data/boardData';
@@ -113,6 +130,7 @@ import {
   CharacterAnimState,
   CharacterSkinId,
   ChatMessage,
+  CountryCode,
   DiceSkinId,
   EmoteId,
   GameState,
@@ -128,6 +146,7 @@ import {
   Player,
   PlayerProfile,
   PlayerProgression,
+  PlayerTitleId,
   PropertyState,
   PublicRoomSummary,
   ReactionBubble,
@@ -135,6 +154,7 @@ import {
   ResolvedTimeOfDay,
   ResolvedWeather,
   RoomState,
+  SocialStateResponse,
   TimeOfDayMode,
   TokenId,
   TunisianActivityId,
@@ -284,13 +304,20 @@ export default function App() {
   const [audioPlaybackBlocked, setAudioPlaybackBlocked] = useState(false);
   const [micModalOpen, setMicModalOpen] = useState(false);
   const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
+  const [onlineStats, setOnlineStats] = useState<GlobalOnlineStats>({
+    onlinePlayersCount: 0,
+    activeRoomsCount: 0,
+    openPublicRoomsCount: 0,
+  });
+  const [isSearchingMatch, setIsSearchingMatch] = useState(false);
   const [tournamentsOpen, setTournamentsOpen] = useState(false);
   const [friendsChatOpen, setFriendsChatOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  // Rewards, Missions, Tournaments & Skins Progression State
+  // Rewards, Missions, Tournaments, Account & Social Progression State
   const deviceIdentityRef = useRef(getOrCreateDevicePlayerIdentity());
   const [progression, setProgression] = useState<PlayerProgression | null>(null);
+  const [socialState, setSocialState] = useState<SocialStateResponse | null>(null);
   const [leaderboard, setLeaderboard] = useState<{
     weekId: string;
     weekEndsAt: number;
@@ -448,7 +475,7 @@ export default function App() {
     }
   }, [musicVolume, muted, spotifyDeviceId, musicPlaying]);
 
-  // Entry & Main Menu ONLY background music controller (stops completely when a match starts)
+  // Splash-ONLY opening music controller (stops immediately on Enter / game start, never plays during matches)
   useEffect(() => {
     backgroundMusic.initAndAutoStart();
     return () => {
@@ -457,12 +484,15 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const inMenuOrSplash = !game;
+    const onSplashOnly = welcomeOpen && !game;
     backgroundMusic.updateConfig({
-      playing: inMenuOrSplash && musicPlaying,
+      playing: onSplashOnly && musicPlaying,
       muted,
       volume: musicVolume,
     });
+    if (!onSplashOnly) {
+      backgroundMusic.stop();
+    }
 
     if (game) {
       if (previewAudioRef.current) {
@@ -473,13 +503,12 @@ export default function App() {
         spotifyPause(spotifyDeviceId).catch(() => {});
       }
     }
-  }, [game, musicPlaying, muted, musicVolume, spotifyDeviceId]);
+  }, [welcomeOpen, game, musicPlaying, muted, musicVolume, spotifyDeviceId]);
 
   useEffect(() => {
-    if (game) return;
+    if (!welcomeOpen || game) return;
     const handleUnlockMusic = () => {
       backgroundMusic.unlock();
-      laughterPlayer.unlock();
     };
     window.addEventListener('pointerdown', handleUnlockMusic, { passive: true });
     window.addEventListener('keydown', handleUnlockMusic, { passive: true });
@@ -487,7 +516,7 @@ export default function App() {
       window.removeEventListener('pointerdown', handleUnlockMusic);
       window.removeEventListener('keydown', handleUnlockMusic);
     };
-  }, [game]);
+  }, [welcomeOpen, game]);
 
   const stepTrackRef = useRef<(delta: 1 | -1) => void>(() => {});
 
@@ -842,15 +871,25 @@ export default function App() {
     };
   }, [pushToTalk, micEnabled]);
 
-  // Load Progression, Leaderboard & Public Rooms
+  // Load Progression, Social Inbox, Leaderboard & Online Stats
+  const refreshSocialState = useCallback(async () => {
+    const { playerId, ownerKey } = deviceIdentityRef.current;
+    const st = await fetchSocialState(playerId, ownerKey);
+    if (st) setSocialState(st);
+  }, []);
+
   useEffect(() => {
     const { playerId, ownerKey } = deviceIdentityRef.current;
     const primary = profiles[0];
     fetchProgression(playerId, ownerKey, primary?.name, primary?.preferredToken)
       .then((prog) => {
-        if (prog) setProgression(prog);
+        if (prog) {
+          setProgression(prog);
+          mpClientRef.current?.sendPresenceHello(prog.playerId).catch(() => {});
+        }
       })
       .catch(() => {});
+    refreshSocialState().catch(() => {});
     fetchLeaderboard(playerId)
       .then((lb) => {
         if (lb) setLeaderboard(lb);
@@ -862,7 +901,19 @@ export default function App() {
         if (data?.rooms) setPublicRooms(data.rooms);
       })
       .catch(() => {});
-  }, [profiles]);
+    fetch('/api/multiplayer/stats')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((stats: GlobalOnlineStats | null) => {
+        if (stats && typeof stats.onlinePlayersCount === 'number') setOnlineStats(stats);
+      })
+      .catch(() => {});
+  }, [profiles, refreshSocialState]);
+
+  useEffect(() => {
+    if (friendsChatOpen || showProfiles) {
+      refreshSocialState().catch(() => {});
+    }
+  }, [friendsChatOpen, showProfiles, refreshSocialState]);
 
   useEffect(() => {
     if (!rewardsOpen) return;
@@ -877,13 +928,23 @@ export default function App() {
   // Initialize Real-Time Multiplayer WebSocket + WebRTC Voice Client
   useEffect(() => {
     const client = new MultiplayerVoiceClient({
-      onConnectionState: (connected) => setWsConnected(connected),
+      onConnectionState: (connected) => {
+        setWsConnected(connected);
+        if (connected) {
+          client.sendPresenceHello(deviceIdentityRef.current.playerId).catch(() => {});
+        }
+      },
+      onOnlineStats: (stats) => {
+        setOnlineStats(stats);
+      },
       onRoomJoined: ({ clientId, seatPlayerId, room, gameState }) => {
         setOnlineRoom(room);
         setMyClientId(clientId);
         setMySeatPlayerId(seatPlayerId);
+        setIsSearchingMatch(false);
         setRoomError(null);
         if (gameState) {
+          backgroundMusic.stop();
           isRemoteSyncRef.current = true;
           setGame(gameState);
         }
@@ -966,6 +1027,7 @@ export default function App() {
         );
       },
       onError: (code, message) => {
+        setIsSearchingMatch(false);
         const curT = latestTRef.current;
         if (code === 'ROOM_NOT_FOUND') setRoomError(curT.roomNotFoundMsg);
         else if (code === 'ROOM_FULL') setRoomError(curT.roomFullMsg);
@@ -976,11 +1038,15 @@ export default function App() {
     mpClientRef.current = client;
     setMicPermission(client.getPermissionStatus());
 
+    if (!initialRoomCode) {
+      client.tryRestoreSavedRoom().catch(() => {});
+    }
+
     return () => {
       client.leaveRoom();
       mpClientRef.current = null;
     };
-  }, []);
+  }, [initialRoomCode]);
 
   // Persist offline game state & broadcast real-time online state updates (without echo loops)
   useEffect(() => {
@@ -1145,6 +1211,7 @@ export default function App() {
   }, [game, recordMatchStats]);
 
   const startNewGame = (drafts: PlayerSetupDraft[]) => {
+    backgroundMusic.stop();
     laughterPlayer.unlock();
     sound.buy();
     const players: Player[] = drafts.map((d, idx) => ({
@@ -1193,6 +1260,7 @@ export default function App() {
 
   const continueSavedGame = () => {
     if (!savedGame) return;
+    backgroundMusic.stop();
     laughterPlayer.unlock();
     sound.click();
     setActiveSquareEncounter(null);
@@ -1234,11 +1302,13 @@ export default function App() {
       setVoiceError(null);
       setVoiceErrorCode(null);
       laughterPlayer.unlock();
-      backgroundMusic.unlock();
       mpClientRef.current?.unlockRemoteAudio();
       await mpClientRef.current
         ?.createRoom({
           ...params,
+          playerId: deviceIdentityRef.current.playerId,
+          country: progression?.country || 'TN',
+          equippedTitle: progression?.equippedTitle || 'rookie',
           characterSkin: activeSkinRef.current,
           outfit: activeOutfitRef.current,
           pet: activePetRef.current,
@@ -1248,7 +1318,7 @@ export default function App() {
           setRoomError('Unable to connect to multiplayer server');
         });
     },
-    []
+    [progression?.country, progression?.equippedTitle]
   );
 
   const handleJoinOnlineRoom = useCallback(
@@ -1257,11 +1327,13 @@ export default function App() {
       setVoiceError(null);
       setVoiceErrorCode(null);
       laughterPlayer.unlock();
-      backgroundMusic.unlock();
       mpClientRef.current?.unlockRemoteAudio();
       await mpClientRef.current
         ?.joinRoom({
           ...params,
+          playerId: deviceIdentityRef.current.playerId,
+          country: progression?.country || 'TN',
+          equippedTitle: progression?.equippedTitle || 'rookie',
           characterSkin: activeSkinRef.current,
           outfit: activeOutfitRef.current,
           pet: activePetRef.current,
@@ -1271,20 +1343,28 @@ export default function App() {
           setRoomError('Unable to connect to multiplayer server');
         });
     },
-    []
+    [progression?.country, progression?.equippedTitle]
   );
 
   const handleQuickMatch = useCallback(
-    async (params: { name: string; token: TokenId; maxPlayers?: 2 | 3 | 4 | 5 | 6 }) => {
+    async (params: {
+      name: string;
+      token: TokenId;
+      maxPlayers?: 2 | 3 | 4 | 5 | 6;
+      fillWithAI?: boolean;
+    }) => {
       setRoomError(null);
       setVoiceError(null);
       setVoiceErrorCode(null);
+      setIsSearchingMatch(true);
       laughterPlayer.unlock();
-      backgroundMusic.unlock();
       mpClientRef.current?.unlockRemoteAudio();
       await mpClientRef.current
         ?.quickMatch({
           ...params,
+          playerId: deviceIdentityRef.current.playerId,
+          country: progression?.country || 'TN',
+          equippedTitle: progression?.equippedTitle || 'rookie',
           characterSkin: activeSkinRef.current,
           outfit: activeOutfitRef.current,
           pet: activePetRef.current,
@@ -1292,10 +1372,11 @@ export default function App() {
           aiDifficulty: 'strategist',
         })
         .catch(() => {
+          setIsSearchingMatch(false);
           setRoomError('Unable to connect to multiplayer server');
         });
     },
-    []
+    [progression?.country, progression?.equippedTitle]
   );
 
   const handleSendChat = useCallback((text: string) => {
@@ -1570,6 +1651,142 @@ export default function App() {
     [mySeatPlayerId, onlineRoom]
   );
 
+  const handleUpdateAccount = useCallback(
+    async (patch: {
+      name?: string;
+      token?: TokenId;
+      country?: CountryCode;
+      equippedTitle?: PlayerTitleId;
+    }) => {
+      const { playerId, ownerKey } = deviceIdentityRef.current;
+      const updated = await syncProgressionProfile(playerId, ownerKey, patch);
+      if (updated) {
+        setProgression(updated);
+        if (onlineRoom) {
+          mpClientRef.current?.updateLobby({
+            name: updated.name,
+            token: updated.token,
+            country: updated.country,
+            equippedTitle: updated.equippedTitle,
+          });
+        }
+      }
+    },
+    [onlineRoom]
+  );
+
+  const handleAddFriend = useCallback(
+    async (query: string) => {
+      const { playerId, ownerKey } = deviceIdentityRef.current;
+      const res = await addFriendApi(playerId, ownerKey, query);
+      if (res.ok) await refreshSocialState();
+      return res;
+    },
+    [refreshSocialState]
+  );
+
+  const handleRemoveFriend = useCallback(
+    async (targetId: string) => {
+      const { playerId, ownerKey } = deviceIdentityRef.current;
+      await removeFriendApi(playerId, ownerKey, targetId);
+      await refreshSocialState();
+    },
+    [refreshSocialState]
+  );
+
+  const handleToggleFriendBlock = useCallback(
+    async (targetId: string) => {
+      const { playerId, ownerKey } = deviceIdentityRef.current;
+      await toggleBlockFriendApi(playerId, ownerKey, targetId);
+      await refreshSocialState();
+    },
+    [refreshSocialState]
+  );
+
+  const handleSendGift = useCallback(
+    async (toPlayerId: string, bundle: 'coins_bag' | 'diamond_box') => {
+      const { playerId, ownerKey } = deviceIdentityRef.current;
+      const res = await sendGiftApi(playerId, ownerKey, toPlayerId, bundle);
+      if (res.progression) setProgression(res.progression);
+      if (res.ok) await refreshSocialState();
+      return { ok: res.ok, error: res.error };
+    },
+    [refreshSocialState]
+  );
+
+  const handleClaimGift = useCallback(
+    async (giftId: string) => {
+      const { playerId, ownerKey } = deviceIdentityRef.current;
+      const res = await claimGiftApi(playerId, ownerKey, giftId);
+      if (res.progression) setProgression(res.progression);
+      if (res.ok) await refreshSocialState();
+      return { ok: res.ok, error: res.error };
+    },
+    [refreshSocialState]
+  );
+
+  const handleSendChallenge = useCallback(
+    async (toPlayerId: string) => {
+      const { playerId, ownerKey } = deviceIdentityRef.current;
+      let targetRoomCode = onlineRoom?.code || '';
+      if (!targetRoomCode && mpClientRef.current) {
+        await mpClientRef.current
+          .createRoom({
+            name: progression?.name || profiles[0]?.name || 'Hannibal',
+            token: progression?.token || profiles[0]?.preferredToken || 'carthage',
+            playerId,
+            country: progression?.country || 'TN',
+            equippedTitle: progression?.equippedTitle || 'rookie',
+            maxPlayers: 2,
+            fillWithAI: false,
+            aiDifficulty: 'strategist',
+            isPublic: false,
+            title: `${progression?.name || 'Hannibal'} Duel`,
+          })
+          .catch(() => null);
+        for (let attempt = 0; attempt < 30; attempt++) {
+          const code = mpClientRef.current.getRoom()?.code;
+          if (code) {
+            targetRoomCode = code;
+            break;
+          }
+          await new Promise((r) => window.setTimeout(r, 80));
+        }
+      }
+      if (!targetRoomCode) {
+        return { ok: false, error: 'Create or open a room first to send a duel challenge.' };
+      }
+      const res = await sendChallengeApi(playerId, ownerKey, toPlayerId, targetRoomCode);
+      if (res.ok) await refreshSocialState();
+      return { ok: res.ok, error: res.error };
+    },
+    [onlineRoom?.code, profiles, progression?.country, progression?.equippedTitle, progression?.name, progression?.token, refreshSocialState]
+  );
+
+  const handleRespondChallenge = useCallback(
+    async (challengeId: string, action: 'accepted' | 'declined', roomCode?: string) => {
+      const { playerId, ownerKey } = deviceIdentityRef.current;
+      await respondChallengeApi(playerId, ownerKey, challengeId, action);
+      await refreshSocialState();
+      if (action === 'accepted' && roomCode) {
+        await handleJoinOnlineRoom({
+          code: roomCode,
+          name: progression?.name || profiles[0]?.name || 'Hannibal',
+          token: progression?.token || profiles[0]?.preferredToken || 'carthage',
+        });
+      }
+    },
+    [handleJoinOnlineRoom, profiles, progression?.name, progression?.token, refreshSocialState]
+  );
+
+  const handleReportPlayer = useCallback(
+    async (targetId: string, targetName: string, reason: string, roomCode?: string) => {
+      const { playerId, ownerKey } = deviceIdentityRef.current;
+      return reportPlayerApi(playerId, ownerKey, { targetId, targetName, reason, roomCode });
+    },
+    []
+  );
+
   const handleRecordTournamentWin = useCallback(async (kind: 'duelWin' | 'cupWin') => {
     const { playerId, ownerKey } = deviceIdentityRef.current;
     const res = await recordTournamentWinApi(playerId, ownerKey, kind);
@@ -1603,88 +1820,97 @@ export default function App() {
     [game, mySeatPlayerId, onlineRoom]
   );
 
-  const handleStartOnlineGame = useCallback(() => {
-    if (!onlineRoom || myClientId !== onlineRoom.hostClientId) return;
-    laughterPlayer.unlock();
-    mpClientRef.current?.unlockRemoteAudio();
-    sound.buy();
+  const handleStartOnlineGame = useCallback(
+    (isRematch = false) => {
+      if (!onlineRoom || myClientId !== onlineRoom.hostClientId) return;
+      backgroundMusic.stop();
+      laughterPlayer.unlock();
+      mpClientRef.current?.unlockRemoteAudio();
+      sound.buy();
 
-    const allTokens: TokenId[] = ['carthage', 'chechia', 'fennec', 'falcon', 'nomad', 'artist'];
-    const seatTokensTaken = new Set(onlineRoom.peers.map((p) => p.token));
+      const allTokens: TokenId[] = ['carthage', 'chechia', 'fennec', 'falcon', 'nomad', 'artist'];
+      const seatTokensTaken = new Set(onlineRoom.peers.map((p) => p.token));
 
-    const humanPlayers: Player[] = onlineRoom.peers.map((peer, idx) => ({
-      id: peer.seatPlayerId,
-      name: peer.name,
-      token: peer.token,
-      color: TOKEN_META[peer.token]?.color ?? PLAYER_COLORS[idx % PLAYER_COLORS.length],
-      characterSkin: peer.characterSkin || 'classic',
-      outfit: peer.outfit || 'classic',
-      pet: peer.pet || 'none',
-      accessory: peer.accessory || 'none',
-      isAI: false,
-      aiDifficulty: onlineRoom.aiDifficulty,
-      cash: 1500,
-      position: 0,
-      inJail: false,
-      jailTurns: 0,
-      getOutOfJailCards: 0,
-      bankrupt: false,
-    }));
+      const humanPlayers: Player[] = onlineRoom.peers.map((peer, idx) => ({
+        id: peer.seatPlayerId,
+        name: peer.name,
+        token: peer.token,
+        color: TOKEN_META[peer.token]?.color ?? PLAYER_COLORS[idx % PLAYER_COLORS.length],
+        characterSkin: peer.characterSkin || 'classic',
+        outfit: peer.outfit || 'classic',
+        pet: peer.pet || 'none',
+        accessory: peer.accessory || 'none',
+        isAI: false,
+        aiDifficulty: onlineRoom.aiDifficulty,
+        cash: 1500,
+        position: 0,
+        inJail: false,
+        jailTurns: 0,
+        getOutOfJailCards: 0,
+        bankrupt: false,
+      }));
 
-    const aiPlayers: Player[] = [];
-    if (onlineRoom.fillWithAI) {
-      for (let slot = onlineRoom.peers.length; slot < onlineRoom.maxPlayers; slot++) {
-        const nextTok = allTokens.find((tk) => !seatTokensTaken.has(tk)) || allTokens[slot % allTokens.length];
-        seatTokensTaken.add(nextTok);
-        aiPlayers.push({
-          id: `p_${slot + 1}`,
-          name: `${TOKEN_META[nextTok].name[language]} (AI)`,
-          token: nextTok,
-          color: TOKEN_META[nextTok]?.color ?? PLAYER_COLORS[slot % PLAYER_COLORS.length],
-          characterSkin: 'classic',
-          outfit: 'classic',
-          pet: 'none',
-          accessory: 'none',
-          isAI: true,
-          aiDifficulty: onlineRoom.aiDifficulty,
-          cash: 1500,
-          position: 0,
-          inJail: false,
-          jailTurns: 0,
-          getOutOfJailCards: 0,
-          bankrupt: false,
-        });
+      const aiPlayers: Player[] = [];
+      if (onlineRoom.fillWithAI) {
+        for (let slot = onlineRoom.peers.length; slot < onlineRoom.maxPlayers; slot++) {
+          const nextTok =
+            allTokens.find((tk) => !seatTokensTaken.has(tk)) || allTokens[slot % allTokens.length];
+          seatTokensTaken.add(nextTok);
+          aiPlayers.push({
+            id: `p_${slot + 1}`,
+            name: `${TOKEN_META[nextTok].name[language]} (AI)`,
+            token: nextTok,
+            color: TOKEN_META[nextTok]?.color ?? PLAYER_COLORS[slot % PLAYER_COLORS.length],
+            characterSkin: 'classic',
+            outfit: 'classic',
+            pet: 'none',
+            accessory: 'none',
+            isAI: true,
+            aiDifficulty: onlineRoom.aiDifficulty,
+            cash: 1500,
+            position: 0,
+            inJail: false,
+            jailTurns: 0,
+            getOutOfJailCards: 0,
+            bankrupt: false,
+          });
+        }
       }
-    }
 
-    const players = [...humanPlayers, ...aiPlayers];
-    if (players.length < 2) return;
+      const players = [...humanPlayers, ...aiPlayers];
+      if (players.length < 2) return;
 
-    const freshGame: GameState = {
-      id: `online_${onlineRoom.code}_${Date.now()}`,
-      phase: 'WAITING_ROLL',
-      players,
-      currentPlayerIndex: 0,
-      properties: createInitialProperties(),
-      dice: [1, 1],
-      doublesCount: 0,
-      hasRolledThisTurn: false,
-      lotteryPot: 200,
-      turnNumber: 1,
-      activeCard: null,
-      auction: null,
-      pendingDebt: null,
-      winnerId: null,
-      logs: [makeLog(`${t.appTitle} — ${players.map((p) => p.name).join(' vs ')}`, 'info')],
-      updatedAt: Date.now(),
-    };
+      const freshGame: GameState = {
+        id: `online_${onlineRoom.code}_${Date.now()}`,
+        phase: 'WAITING_ROLL',
+        players,
+        currentPlayerIndex: 0,
+        properties: createInitialProperties(),
+        dice: [1, 1],
+        doublesCount: 0,
+        hasRolledThisTurn: false,
+        lotteryPot: 200,
+        turnNumber: 1,
+        activeCard: null,
+        auction: null,
+        pendingDebt: null,
+        winnerId: null,
+        logs: [makeLog(`${t.appTitle} — ${players.map((p) => p.name).join(' vs ')}`, 'info')],
+        updatedAt: Date.now(),
+      };
 
-    isRemoteSyncRef.current = true;
-    setGame(freshGame);
-    setInspectSquareId(null);
-    setPortfolioTab(null);
-    mpClientRef.current?.startGame(freshGame);
-  }, [language, myClientId, onlineRoom, t.appTitle]);
+      isRemoteSyncRef.current = true;
+      setGame(freshGame);
+      setInspectSquareId(null);
+      setPortfolioTab(null);
+      if (isRematch) {
+        mpClientRef.current?.sendRematch(freshGame);
+      } else {
+        mpClientRef.current?.startGame(freshGame);
+      }
+    },
+    [language, myClientId, onlineRoom, t.appTitle]
+  );
 
   const checkWinner = useCallback(
     (state: GameState): GameState => {
@@ -1693,6 +1919,7 @@ export default function App() {
         sound.win();
         sound.victoryGoldenFanfare();
         sound.oudFlourish();
+        laughterPlayer.playCategory('win', 0);
         setHideVictoryModal(false);
         triggerReaction(alive[0], 'win', 'excited', 'victory', 6500);
         spawnParticle(alive[0].id, 'firework');
@@ -1752,6 +1979,7 @@ export default function App() {
 
       if (sq.type === 'gotojail') {
         sound.jail();
+        laughterPlayer.playCategory('jail');
         triggerReaction(player, 'jail', 'grumpy', 'react', 2500);
         spawnParticle(player.id, 'alert');
         const updatedPlayers = state.players.map((p, i) =>
@@ -1771,6 +1999,7 @@ export default function App() {
         const tax = sq.taxAmount ?? 100;
         if (player.cash >= tax) {
           sound.grumble();
+          laughterPlayer.playCategory('loss');
           triggerReaction(player, 'rent', 'grumpy', 'react', 2200);
           spawnParticle(player.id, 'alert');
           showCashToast(`-${tax} ${t.tnd}`, false);
@@ -1802,6 +2031,7 @@ export default function App() {
 
       if (sq.type === 'lottery') {
         sound.lottery();
+        laughterPlayer.playCategory('surprise');
         const tickets = [50, 100, 200].sort(() => Math.random() - 0.5);
         const modal: ActiveCardModal = {
           deck: 'lottery',
@@ -1819,6 +2049,7 @@ export default function App() {
 
       if (sq.type === 'chance' || sq.type === 'community') {
         sound.card();
+        laughterPlayer.playCategory('surprise');
         const pool = SURPRISE_CARDS.filter((c) => c.deck === sq.type);
         const picked = pool[Math.floor(Math.random() * pool.length)];
         const modal: ActiveCardModal = {
@@ -1853,6 +2084,7 @@ export default function App() {
 
         if (player.cash >= rent) {
           sound.grumble();
+          if (rent >= 80) laughterPlayer.playCategory('loss');
           triggerReaction(player, 'rent', 'grumpy', 'react', 2300);
           spawnParticle(player.id, 'alert');
           showCashToast(`-${rent} ${t.tnd}`, false);
@@ -2102,6 +2334,7 @@ export default function App() {
         const nextDoubles = isDouble ? prev.doublesCount + 1 : 0;
         if (nextDoubles >= 3) {
           sound.jail();
+          laughterPlayer.playCategory('jail');
           const jailedPlayers = prev.players.map((p, i) =>
             i === pIdx ? { ...p, position: 10, inJail: true, jailTurns: 0 } : p
           );
@@ -2280,6 +2513,7 @@ export default function App() {
     if (player.cash < price) return;
 
     sound.buy();
+    laughterPlayer.playCategory('buy');
     triggerReaction(player, 'buy', 'happy', 'victory', 2400);
     spawnParticle(player.id, 'gold');
     showCashToast(`-${price} ${t.tnd}`, false);
@@ -2337,6 +2571,7 @@ export default function App() {
         };
       }
       sound.buy();
+      laughterPlayer.playCategory('buy');
       const winner = state.players.find((p) => p.id === auction.highestBidderId);
       const updatedPlayers = state.players.map((p) =>
         p.id === auction.highestBidderId ? { ...p, cash: p.cash - auction.highestBid } : p
@@ -2529,6 +2764,7 @@ export default function App() {
 
       if (eff.kind === 'jail') {
         sound.jail();
+        laughterPlayer.playCategory('jail');
         const updated = prev.players.map((p, i) =>
           i === pIdx ? { ...p, position: 10, inJail: true, jailTurns: 0 } : p
         );
@@ -2886,6 +3122,7 @@ export default function App() {
     if (!debtor) return;
 
     sound.grumble();
+    laughterPlayer.playCategory('loss');
     spawnParticle(debtor.id, 'alert');
     setGame((prev) => {
       if (!prev || !prev.pendingDebt) return prev;
@@ -3204,6 +3441,14 @@ export default function App() {
           initialRoomCode={initialRoomCode}
           onlineRoom={onlineRoom}
           publicRooms={publicRooms}
+          onlineStats={onlineStats}
+          onlineCountry={progression?.country || 'TN'}
+          isSearchingMatch={isSearchingMatch}
+          pendingSocialCount={
+            (socialState?.incomingGifts.filter((g) => !g.claimed).length || 0) +
+            (socialState?.incomingChallenges.filter((c) => c.status === 'pending').length || 0)
+          }
+          onChangeCountry={(country) => handleUpdateAccount({ country })}
           myClientId={myClientId}
           wsConnected={wsConnected}
           roomError={roomError}
@@ -3231,7 +3476,7 @@ export default function App() {
           onRefreshPublicRooms={handleRefreshPublicRooms}
           onUpdateOnlineLobby={handleUpdateOnlineLobby}
           onLeaveOnlineRoom={handleLeaveOnlineRoom}
-          onStartOnlineGame={handleStartOnlineGame}
+          onStartOnlineGame={() => handleStartOnlineGame(false)}
           onSendChat={handleSendChat}
           onSendPrivateMessage={handleSendPrivateMessage}
           privateMessages={privateMessages}
@@ -3243,6 +3488,9 @@ export default function App() {
           onSetPttHeld={handleSetPttHeld}
           onTogglePeerMute={handleTogglePeerMute}
           onTogglePeerBlock={handleTogglePeerBlock}
+          onReportPeer={(peer, reason) =>
+            handleReportPlayer(peer.playerId || peer.clientId, peer.name, reason, onlineRoom?.code)
+          }
           onToggleMic={handleToggleMic}
           onToggleMuteMic={handleToggleMuteMic}
           onChangeVoiceVolume={handleChangeVoiceVolume}
@@ -3268,83 +3516,122 @@ export default function App() {
           open={showProfiles}
           profiles={profiles}
           language={language}
+          progression={progression}
+          socialState={socialState}
           onClose={() => setShowProfiles(false)}
           onCreateProfile={handleCreateProfile}
           onDeleteProfile={handleDeleteProfile}
+          onUpdateAccount={handleUpdateAccount}
+          onAddFriend={handleAddFriend}
+          onOpenSocialHub={() => setFriendsChatOpen(true)}
         />
-        <RewardsHubModal
-          open={rewardsOpen}
-          initialTab={rewardsTab}
-          language={language}
-          progression={progression}
-          leaderboard={leaderboard}
-          onClose={() => setRewardsOpen(false)}
-          onClaimDailyLogin={handleClaimDailyLogin}
-          onClaimMission={handleClaimMission}
-          onClaimAchievement={handleClaimAchievement}
-          onClaimSeasonTier={handleClaimSeasonTier}
-          onSpinWheel={handleSpinWheel}
-          onOpenMysteryBox={handleOpenMysteryBox}
-          onBuyOrEquipSkin={handleBuyOrEquipSkin}
-          onClaimWeeklyMission={handleClaimWeeklyMission}
-          onBuyOrEquipCosmetic={handleBuyOrEquipCosmetic}
-        />
-        <TournamentsModal
-          open={tournamentsOpen}
-          language={language}
-          progression={progression}
-          leaderboard={leaderboard}
-          onClose={() => setTournamentsOpen(false)}
-          onStartLocalDuel={() => {
-            setTournamentsOpen(false);
-            startNewGame([
-              {
-                name: profiles[0]?.name || 'Hannibal Barca',
-                token: profiles[0]?.preferredToken || 'carthage',
-                isAI: false,
-                aiDifficulty: 'strategist',
-                profileId: profiles[0]?.id,
-              },
-              {
-                name: 'Bey of Carthage (AI)',
-                token: 'falcon',
-                isAI: true,
-                aiDifficulty: 'tycoon',
-              },
-            ]);
-          }}
-          onStartOnlineDuel={() => {
-            setTournamentsOpen(false);
-            handleQuickMatch({
-              name: profiles[0]?.name || 'Hannibal',
-              token: profiles[0]?.preferredToken || 'carthage',
-              maxPlayers: 2,
-            });
-          }}
-          onRecordCupWin={handleRecordTournamentWin}
-        />
-        <FriendsChatModal
-          open={friendsChatOpen}
-          language={language}
-          onlineRoom={onlineRoom}
-          myClientId={myClientId}
-          privateMessages={privateMessages}
-          mutedPeerIds={mutedPeerIds}
-          blockedPeerIds={blockedPeerIds}
-          onClose={() => setFriendsChatOpen(false)}
-          onSendRoomChat={handleSendChat}
-          onSendPrivateMessage={handleSendPrivateMessage}
-          onTogglePeerMute={handleTogglePeerMute}
-          onTogglePeerBlock={handleTogglePeerBlock}
-          onOpenOnlineLobby={() => {
-            setFriendsChatOpen(false);
-            handleQuickMatch({
-              name: profiles[0]?.name || 'Hannibal',
-              token: profiles[0]?.preferredToken || 'carthage',
-              maxPlayers: 4,
-            });
-          }}
-        />
+        <Suspense fallback={null}>
+          {rewardsOpen && (
+            <RewardsHubModal
+              open={rewardsOpen}
+              initialTab={rewardsTab}
+              language={language}
+              progression={progression}
+              leaderboard={leaderboard}
+              onClose={() => setRewardsOpen(false)}
+              onClaimDailyLogin={handleClaimDailyLogin}
+              onClaimMission={handleClaimMission}
+              onClaimAchievement={handleClaimAchievement}
+              onClaimSeasonTier={handleClaimSeasonTier}
+              onSpinWheel={handleSpinWheel}
+              onOpenMysteryBox={handleOpenMysteryBox}
+              onBuyOrEquipSkin={handleBuyOrEquipSkin}
+              onClaimWeeklyMission={handleClaimWeeklyMission}
+              onBuyOrEquipCosmetic={handleBuyOrEquipCosmetic}
+              onSelectTitle={(titleId) => handleUpdateAccount({ equippedTitle: titleId })}
+            />
+          )}
+          {tournamentsOpen && (
+            <TournamentsModal
+              open={tournamentsOpen}
+              language={language}
+              progression={progression}
+              leaderboard={leaderboard}
+              onClose={() => setTournamentsOpen(false)}
+              onStartLocalDuel={() => {
+                setTournamentsOpen(false);
+                startNewGame([
+                  {
+                    name: profiles[0]?.name || 'Hannibal Barca',
+                    token: profiles[0]?.preferredToken || 'carthage',
+                    isAI: false,
+                    aiDifficulty: 'strategist',
+                    profileId: profiles[0]?.id,
+                  },
+                  {
+                    name: 'Bey of Carthage (AI)',
+                    token: 'falcon',
+                    isAI: true,
+                    aiDifficulty: 'tycoon',
+                  },
+                ]);
+              }}
+              onStartOnlineDuel={() => {
+                setTournamentsOpen(false);
+                handleQuickMatch({
+                  name: profiles[0]?.name || 'Hannibal',
+                  token: profiles[0]?.preferredToken || 'carthage',
+                  maxPlayers: 2,
+                });
+              }}
+              onRecordCupWin={handleRecordTournamentWin}
+            />
+          )}
+          {friendsChatOpen && (
+            <FriendsChatModal
+              open={friendsChatOpen}
+              language={language}
+              progression={progression}
+              socialState={socialState}
+              onlineRoom={onlineRoom}
+              myClientId={myClientId}
+              privateMessages={privateMessages}
+              mutedPeerIds={mutedPeerIds}
+              blockedPeerIds={blockedPeerIds}
+              onClose={() => setFriendsChatOpen(false)}
+              onSendRoomChat={handleSendChat}
+              onSendPrivateMessage={handleSendPrivateMessage}
+              onTogglePeerMute={handleTogglePeerMute}
+              onTogglePeerBlock={handleTogglePeerBlock}
+              onAddFriend={handleAddFriend}
+              onRemoveFriend={handleRemoveFriend}
+              onToggleFriendBlock={handleToggleFriendBlock}
+              onSendGift={handleSendGift}
+              onClaimGift={handleClaimGift}
+              onSendChallenge={handleSendChallenge}
+              onRespondChallenge={handleRespondChallenge}
+              onReportPlayer={handleReportPlayer}
+              onOpenOnlineLobby={() => {
+                setFriendsChatOpen(false);
+                handleQuickMatch({
+                  name: profiles[0]?.name || 'Hannibal',
+                  token: profiles[0]?.preferredToken || 'carthage',
+                  maxPlayers: 4,
+                });
+              }}
+            />
+          )}
+          {activitiesOpen && (
+            <TunisianActivitiesModal
+              open={activitiesOpen}
+              language={language}
+              muted={muted}
+              sfxVolume={sfxVolume}
+              inMatch={false}
+              playerName={profiles[0]?.name || 'Hannibal'}
+              stats={activityStats}
+              coopMission={onlineRoom?.coopMission ?? localCoopMission}
+              initialActivity={activeActivityTab}
+              onClose={() => setActivitiesOpen(false)}
+              onClaimReward={handleClaimActivityReward}
+            />
+          )}
+        </Suspense>
         <SettingsModal
           open={settingsOpen}
           language={language}
@@ -3396,19 +3683,6 @@ export default function App() {
           onStartMicTest={handleStartMicTest}
           onStopMicTest={handleStopMicTest}
         />
-        <TunisianActivitiesModal
-          open={activitiesOpen}
-          language={language}
-          muted={muted}
-          sfxVolume={sfxVolume}
-          inMatch={false}
-          playerName={profiles[0]?.name || 'Hannibal'}
-          stats={activityStats}
-          coopMission={onlineRoom?.coopMission ?? localCoopMission}
-          initialActivity={activeActivityTab}
-          onClose={() => setActivitiesOpen(false)}
-          onClaimReward={handleClaimActivityReward}
-        />
         <WelcomeSplash
           open={welcomeOpen}
           language={language}
@@ -3416,7 +3690,7 @@ export default function App() {
           onChangeLanguage={setLanguage}
           onToggleMute={handleToggleMute}
           onEnterGame={() => {
-            backgroundMusic.unlock();
+            backgroundMusic.stop();
             laughterPlayer.unlock();
             setWelcomeOpen(false);
           }}
@@ -4023,14 +4297,28 @@ export default function App() {
               />
               <ChatPanel
                 compact
+                collapsible
+                defaultCollapsed={false}
                 language={language}
                 messages={onlineRoom.chatMessages || []}
                 privateMessages={privateMessages}
                 peers={onlineRoom.peers}
+                mutedPeerIds={mutedPeerIds}
                 blockedPeerIds={blockedPeerIds}
+                roomCode={onlineRoom.code}
                 myClientId={myClientId}
                 onSendMessage={handleSendChat}
                 onSendPrivateMessage={handleSendPrivateMessage}
+                onMutePeer={handleTogglePeerMute}
+                onBlockPeer={handleTogglePeerBlock}
+                onReportPeer={(peer, reason) =>
+                  handleReportPlayer(
+                    peer.playerId || peer.clientId,
+                    peer.name,
+                    reason,
+                    onlineRoom.code
+                  )
+                }
               />
             </div>
           )}
@@ -4286,7 +4574,7 @@ export default function App() {
               <p className="text-sm font-bold text-amber-100/90">{t.winsTheGame}</p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-black/40 border border-amber-400/35 flex justify-around text-sm relative z-10">
+            <div className="p-3.5 rounded-2xl bg-black/40 border border-amber-400/35 flex justify-around text-sm relative z-10">
               <div>
                 <span className="text-xs text-amber-200/75 block">{t.netWorth}</span>
                 <span className="font-extrabold text-amber-300 tabular-nums text-base">
@@ -4299,6 +4587,45 @@ export default function App() {
                   {game.turnNumber}
                 </span>
               </div>
+            </div>
+
+            {/* Full Per-Player Match Statistics Breakdown */}
+            <div className="p-3 rounded-2xl bg-black/35 border border-amber-300/25 text-start space-y-1.5 max-h-40 overflow-y-auto relative z-10">
+              <p className="text-[11px] font-extrabold text-amber-200 uppercase tracking-wide">
+                {language === 'ar'
+                  ? 'إحصائيات المباراة الكاملة'
+                  : language === 'fr'
+                  ? 'Statistiques Complètes du Match'
+                  : 'Full Match Statistics'}
+              </p>
+              {[...game.players]
+                .sort(
+                  (a, b) =>
+                    calculateNetWorth(b, game.properties) -
+                    calculateNetWorth(a, game.properties)
+                )
+                .map((p, idx) => {
+                  const ownedSquares = Object.values(game.properties).filter(
+                    (pr) => pr.ownerId === p.id
+                  );
+                  const buildingsCount = ownedSquares.reduce((acc, pr) => acc + pr.buildings, 0);
+                  const netWorth = calculateNetWorth(p, game.properties);
+                  return (
+                    <div
+                      key={p.id}
+                      className="flex items-center justify-between gap-2 text-xs py-1 border-b border-white/10 last:border-0"
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-amber-300 font-black tabular-nums">#{idx + 1}</span>
+                        <span className="font-bold text-white truncate">{p.name}</span>
+                        {p.id === winner.id && <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
+                      </div>
+                      <span className="text-[11px] text-amber-100/90 tabular-nums shrink-0">
+                        {ownedSquares.length}🏠 · {buildingsCount}🏪 · {netWorth} {t.tnd}
+                      </span>
+                    </div>
+                  );
+                })}
             </div>
 
             <button
@@ -4338,7 +4665,7 @@ export default function App() {
                   onClick={() => {
                     setHideVictoryModal(false);
                     if (onlineRoom) {
-                      handleStartOnlineGame();
+                      handleStartOnlineGame(true);
                       return;
                     }
                     startNewGame(
@@ -4354,7 +4681,7 @@ export default function App() {
                   className="min-h-[48px] rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-black text-sm hover:from-amber-400 hover:to-yellow-300 inline-flex items-center justify-center gap-1.5 shadow-lg"
                 >
                   <RotateCcw className="w-4 h-4" />
-                  <span>{t.playAgain}</span>
+                  <span>{onlineRoom ? (language === 'ar' ? 'إعادة المباراة' : language === 'fr' ? 'Revanche' : 'Rematch') : t.playAgain}</span>
                 </button>
               )}
             </div>
@@ -4362,120 +4689,141 @@ export default function App() {
         </div>
       )}
 
-      {/* Non-blocking In-Game Smartphone (Weather & Graphics Settings) */}
-      <SmartphoneOverlay
-        open={phoneOpen}
-        language={language}
-        currentRegion={currentRegion}
-        resolvedWeather={resolvedWeather}
-        resolvedTimeOfDay={resolvedTimeOfDay}
-        weatherMode={weatherMode}
-        timeOfDayMode={timeOfDayMode}
-        graphicsQuality={graphicsQuality}
-        muted={muted}
-        musicVolume={musicVolume}
-        sfxVolume={sfxVolume}
-        sfxMuted={sfxMuted}
-        isPlaying={false}
-        activeTrack={activeTrack}
-        featuredHits={featuredHits}
-        localTracks={localTracks}
-        trackCurrentSec={trackCurrentSec}
-        trackDurationSec={trackDurationSec}
-        spotifyStatus={spotifyStatus}
-        spotifyDeviceId={spotifyDeviceId}
-        spotifySdkError={spotifySdkError}
-        onClose={() => setPhoneOpen(false)}
-        onTogglePlay={handleToggleMusic}
-        onSelectTrack={handleSelectTrack}
-        onPlayPlaylist={handlePlaySpotifyPlaylist}
-        onPrevTrack={() => handleStepTrack(-1)}
-        onNextTrack={() => handleStepTrack(1)}
-        onSeekTrack={handleSeekTrack}
-        onAddLocalSongs={handleAddLocalSongs}
-        onSpotifyStatusRefresh={refreshSpotifyStatus}
-        onEmbedActiveChange={setSpotifyEmbedActive}
-        onChangeWeatherMode={setWeatherMode}
-        onChangeTimeOfDayMode={setTimeOfDayMode}
-        onChangeGraphicsQuality={setGraphicsQuality}
-        onToggleMute={handleToggleMute}
-        onChangeMusicVolume={setMusicVolume}
-        onChangeSfxVolume={handleChangeSfxVolume}
-        onToggleSfxMute={handleToggleSfxMute}
-      />
+      {/* Non-blocking In-Game Smartphone & Lazy Modals */}
+      <Suspense fallback={null}>
+        {phoneOpen && (
+          <SmartphoneOverlay
+            open={phoneOpen}
+            language={language}
+            currentRegion={currentRegion}
+            resolvedWeather={resolvedWeather}
+            resolvedTimeOfDay={resolvedTimeOfDay}
+            weatherMode={weatherMode}
+            timeOfDayMode={timeOfDayMode}
+            graphicsQuality={graphicsQuality}
+            muted={muted}
+            musicVolume={musicVolume}
+            sfxVolume={sfxVolume}
+            sfxMuted={sfxMuted}
+            isPlaying={false}
+            activeTrack={activeTrack}
+            featuredHits={featuredHits}
+            localTracks={localTracks}
+            trackCurrentSec={trackCurrentSec}
+            trackDurationSec={trackDurationSec}
+            spotifyStatus={spotifyStatus}
+            spotifyDeviceId={spotifyDeviceId}
+            spotifySdkError={spotifySdkError}
+            onClose={() => setPhoneOpen(false)}
+            onTogglePlay={handleToggleMusic}
+            onSelectTrack={handleSelectTrack}
+            onPlayPlaylist={handlePlaySpotifyPlaylist}
+            onPrevTrack={() => handleStepTrack(-1)}
+            onNextTrack={() => handleStepTrack(1)}
+            onSeekTrack={handleSeekTrack}
+            onAddLocalSongs={handleAddLocalSongs}
+            onSpotifyStatusRefresh={refreshSpotifyStatus}
+            onEmbedActiveChange={setSpotifyEmbedActive}
+            onChangeWeatherMode={setWeatherMode}
+            onChangeTimeOfDayMode={setTimeOfDayMode}
+            onChangeGraphicsQuality={setGraphicsQuality}
+            onToggleMute={handleToggleMute}
+            onChangeMusicVolume={setMusicVolume}
+            onChangeSfxVolume={handleChangeSfxVolume}
+            onToggleSfxMute={handleToggleSfxMute}
+          />
+        )}
 
-      <RewardsHubModal
-        open={rewardsOpen}
-        initialTab={rewardsTab}
-        language={language}
-        progression={progression}
-        leaderboard={leaderboard}
-        onClose={() => setRewardsOpen(false)}
-        onClaimDailyLogin={handleClaimDailyLogin}
-        onClaimMission={handleClaimMission}
-        onClaimAchievement={handleClaimAchievement}
-        onClaimSeasonTier={handleClaimSeasonTier}
-        onSpinWheel={handleSpinWheel}
-        onOpenMysteryBox={handleOpenMysteryBox}
-        onBuyOrEquipSkin={handleBuyOrEquipSkin}
-        onClaimWeeklyMission={handleClaimWeeklyMission}
-        onBuyOrEquipCosmetic={handleBuyOrEquipCosmetic}
-      />
+        {rewardsOpen && (
+          <RewardsHubModal
+            open={rewardsOpen}
+            initialTab={rewardsTab}
+            language={language}
+            progression={progression}
+            leaderboard={leaderboard}
+            onClose={() => setRewardsOpen(false)}
+            onClaimDailyLogin={handleClaimDailyLogin}
+            onClaimMission={handleClaimMission}
+            onClaimAchievement={handleClaimAchievement}
+            onClaimSeasonTier={handleClaimSeasonTier}
+            onSpinWheel={handleSpinWheel}
+            onOpenMysteryBox={handleOpenMysteryBox}
+            onBuyOrEquipSkin={handleBuyOrEquipSkin}
+            onClaimWeeklyMission={handleClaimWeeklyMission}
+            onBuyOrEquipCosmetic={handleBuyOrEquipCosmetic}
+            onSelectTitle={(titleId) => handleUpdateAccount({ equippedTitle: titleId })}
+          />
+        )}
 
-      <TournamentsModal
-        open={tournamentsOpen}
-        language={language}
-        progression={progression}
-        leaderboard={leaderboard}
-        onClose={() => setTournamentsOpen(false)}
-        onStartLocalDuel={() => {
-          setTournamentsOpen(false);
-          startNewGame([
-            {
-              name: currentPlayer.name,
-              token: currentPlayer.token,
-              isAI: false,
-              aiDifficulty: 'strategist',
-              profileId: currentPlayer.profileId,
-            },
-            {
-              name: 'Bey of Carthage (AI)',
-              token: 'falcon',
-              isAI: true,
-              aiDifficulty: 'tycoon',
-            },
-          ]);
-        }}
-        onStartOnlineDuel={() => {
-          setTournamentsOpen(false);
-          if (onlineRoom) handleLeaveOnlineRoom();
-          setGame(null);
-          handleQuickMatch({
-            name: currentPlayer.name,
-            token: currentPlayer.token,
-            maxPlayers: 2,
-          });
-        }}
-        onRecordCupWin={handleRecordTournamentWin}
-      />
+        {tournamentsOpen && (
+          <TournamentsModal
+            open={tournamentsOpen}
+            language={language}
+            progression={progression}
+            leaderboard={leaderboard}
+            onClose={() => setTournamentsOpen(false)}
+            onStartLocalDuel={() => {
+              setTournamentsOpen(false);
+              startNewGame([
+                {
+                  name: currentPlayer.name,
+                  token: currentPlayer.token,
+                  isAI: false,
+                  aiDifficulty: 'strategist',
+                  profileId: currentPlayer.profileId,
+                },
+                {
+                  name: 'Bey of Carthage (AI)',
+                  token: 'falcon',
+                  isAI: true,
+                  aiDifficulty: 'tycoon',
+                },
+              ]);
+            }}
+            onStartOnlineDuel={() => {
+              setTournamentsOpen(false);
+              if (onlineRoom) handleLeaveOnlineRoom();
+              setGame(null);
+              handleQuickMatch({
+                name: currentPlayer.name,
+                token: currentPlayer.token,
+                maxPlayers: 2,
+              });
+            }}
+            onRecordCupWin={handleRecordTournamentWin}
+          />
+        )}
 
-      <FriendsChatModal
-        open={friendsChatOpen}
-        language={language}
-        onlineRoom={onlineRoom}
-        myClientId={myClientId}
-        privateMessages={privateMessages}
-        mutedPeerIds={mutedPeerIds}
-        blockedPeerIds={blockedPeerIds}
-        onClose={() => setFriendsChatOpen(false)}
-        onSendRoomChat={handleSendChat}
-        onSendPrivateMessage={handleSendPrivateMessage}
-        onTogglePeerMute={handleTogglePeerMute}
-        onTogglePeerBlock={handleTogglePeerBlock}
-        onOpenOnlineLobby={() => {
-          setFriendsChatOpen(false);
-        }}
-      />
+        {friendsChatOpen && (
+          <FriendsChatModal
+            open={friendsChatOpen}
+            language={language}
+            progression={progression}
+            socialState={socialState}
+            onlineRoom={onlineRoom}
+            myClientId={myClientId}
+            privateMessages={privateMessages}
+            mutedPeerIds={mutedPeerIds}
+            blockedPeerIds={blockedPeerIds}
+            onClose={() => setFriendsChatOpen(false)}
+            onSendRoomChat={handleSendChat}
+            onSendPrivateMessage={handleSendPrivateMessage}
+            onTogglePeerMute={handleTogglePeerMute}
+            onTogglePeerBlock={handleTogglePeerBlock}
+            onAddFriend={handleAddFriend}
+            onRemoveFriend={handleRemoveFriend}
+            onToggleFriendBlock={handleToggleFriendBlock}
+            onSendGift={handleSendGift}
+            onClaimGift={handleClaimGift}
+            onSendChallenge={handleSendChallenge}
+            onRespondChallenge={handleRespondChallenge}
+            onReportPlayer={handleReportPlayer}
+            onOpenOnlineLobby={() => {
+              setFriendsChatOpen(false);
+            }}
+          />
+        )}
+      </Suspense>
 
       <SettingsModal
         open={settingsOpen}
@@ -4530,19 +4878,23 @@ export default function App() {
         onStartMicTest={handleStartMicTest}
         onStopMicTest={handleStopMicTest}
       />
-      <TunisianActivitiesModal
-        open={activitiesOpen}
-        language={language}
-        muted={muted}
-        sfxVolume={sfxVolume}
-        inMatch
-        playerName={currentPlayer.name}
-        stats={activityStats}
-        coopMission={onlineRoom?.coopMission ?? localCoopMission}
-        initialActivity={activeActivityTab}
-        onClose={() => setActivitiesOpen(false)}
-        onClaimReward={handleClaimActivityReward}
-      />
+      <Suspense fallback={null}>
+        {activitiesOpen && (
+          <TunisianActivitiesModal
+            open={activitiesOpen}
+            language={language}
+            muted={muted}
+            sfxVolume={sfxVolume}
+            inMatch
+            playerName={currentPlayer.name}
+            stats={activityStats}
+            coopMission={onlineRoom?.coopMission ?? localCoopMission}
+            initialActivity={activeActivityTab}
+            onClose={() => setActivitiesOpen(false)}
+            onClaimReward={handleClaimActivityReward}
+          />
+        )}
+      </Suspense>
 
       <TunisianEventModal
         event={activeRandomEvent}
