@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { COUNTRY_OPTIONS, PLAYER_TITLES } from '../data/rewardsData';
+import { TUNISIAN_ANIMATED_STICKERS } from '../data/reactionsData';
 import {
   ChatMessage,
   CountryCode,
@@ -71,7 +72,7 @@ interface FriendsChatModalProps {
 const COUNTRY_FLAG_MAP = new Map<CountryCode, string>(
   COUNTRY_OPTIONS.map((c) => [c.code, c.flag])
 );
-const QUICK_EMOJIS = ['😂', '❤️', '🔥', '👏', '🎲', '🤑'] as const;
+const QUICK_EMOJIS = ['😂', '🤣', '😭', '😎', '🔥', '❤️', '🤦‍♂️', '💸', '🇹🇳', '🍵'] as const;
 
 export const FriendsChatModal: React.FC<FriendsChatModalProps> = ({
   open,
@@ -803,22 +804,42 @@ export const FriendsChatModal: React.FC<FriendsChatModalProps> = ({
                     ))}
                   </div>
 
-                  {/* Quick Emojis Strip */}
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {QUICK_EMOJIS.map((em) => (
-                      <button
-                        key={em}
-                        type="button"
-                        onClick={() => {
-                          sound.click();
-                          if (selectedRecipientId === 'all') onSendRoomChat(em);
-                          else onSendPrivateMessage(selectedRecipientId, em);
-                        }}
-                        className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-amber-100 text-base flex items-center justify-center"
-                      >
-                        {em}
-                      </button>
-                    ))}
+                  {/* Quick Emojis & Stickers Strip */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {QUICK_EMOJIS.map((em) => (
+                        <button
+                          key={em}
+                          type="button"
+                          onClick={() => {
+                            sound.click();
+                            if (selectedRecipientId === 'all') onSendRoomChat(em);
+                            else onSendPrivateMessage(selectedRecipientId, em);
+                          }}
+                          className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-amber-100 text-base flex items-center justify-center"
+                        >
+                          {em}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                      {TUNISIAN_ANIMATED_STICKERS.map((stk) => (
+                        <button
+                          key={stk.id}
+                          type="button"
+                          onClick={() => {
+                            sound.click();
+                            const text = `${stk.emoji} ${stk.title[language]} — ${stk.phrase[language]}`;
+                            if (selectedRecipientId === 'all') onSendRoomChat(text);
+                            else onSendPrivateMessage(selectedRecipientId, text);
+                          }}
+                          className={`px-2.5 py-1 rounded-lg bg-gradient-to-r ${stk.bgClass} text-white text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap shrink-0`}
+                        >
+                          <span>{stk.emoji}</span>
+                          <span>{stk.title[language]}</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   <div className="h-56 p-3 rounded-2xl bg-slate-50 border border-slate-200 overflow-y-auto space-y-2">
@@ -881,7 +902,7 @@ export const FriendsChatModal: React.FC<FriendsChatModalProps> = ({
                     <input
                       type="text"
                       value={draft}
-                      maxLength={200}
+                      maxLength={800}
                       onChange={(e) => setDraft(e.target.value)}
                       placeholder={
                         selectedRecipientId === 'all'

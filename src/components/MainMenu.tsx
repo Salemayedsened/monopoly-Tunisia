@@ -3,6 +3,7 @@ import {
   BookOpen,
   Bot,
   Check,
+  Coffee,
   Coins,
   Compass,
   Copy,
@@ -152,6 +153,8 @@ interface MainMenuProps {
   onOpenMicSetup: () => void;
   onUnlockAudio: () => void;
   onOpenActivities?: () => void;
+  onOpenMiniGames?: () => void;
+  onOpenCafeLounge?: () => void;
   onOpenWelcome?: () => void;
   onOpenTournaments?: () => void;
   onOpenFriendsChat?: () => void;
@@ -287,6 +290,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onOpenMicSetup,
   onUnlockAudio,
   onOpenActivities,
+  onOpenMiniGames,
+  onOpenCafeLounge,
   onOpenWelcome,
   onOpenTournaments,
   onOpenFriendsChat,
@@ -651,7 +656,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   : 'Mini Games',
               icon: Gamepad2,
               accent: 'bg-white text-slate-900 border-slate-200 hover:bg-slate-50',
-              onClick: () => onOpenActivities?.(),
+              onClick: () => (onOpenMiniGames ? onOpenMiniGames() : onOpenActivities?.()),
             },
             {
               id: 'tournaments',
@@ -805,6 +810,66 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               </div>
               <Play className="w-5 h-5 text-amber-300 shrink-0" />
             </button>
+          )}
+
+          {/* Ludo & Manqala + Tunisian Café Lounge Cards */}
+          {(onOpenMiniGames || onOpenCafeLounge) && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {onOpenMiniGames && (
+                <button
+                  type="button"
+                  onClick={onOpenMiniGames}
+                  className="min-h-[64px] p-3.5 rounded-2xl bg-gradient-to-br from-[#C8102E] to-[#8F0A20] text-white border border-amber-300/40 shadow-md hover:brightness-110 active:scale-[0.99] transition-all flex items-center gap-3 text-start"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                    <Gamepad2 className="w-5 h-5 text-amber-300" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="font-extrabold text-sm block truncate">
+                      {language === 'ar'
+                        ? 'ليدو والمنقلة التونسية'
+                        : language === 'fr'
+                        ? 'Ludo & Manqala'
+                        : 'Ludo & Manqala'}
+                    </span>
+                    <span className="text-[11px] text-rose-100 truncate block">
+                      {language === 'ar'
+                        ? 'ضد الذكاء أو مع الأصدقاء'
+                        : language === 'fr'
+                        ? 'IA, Local & Salon en Ligne'
+                        : 'Solo AI, Local & Online'}
+                    </span>
+                  </div>
+                </button>
+              )}
+              {onOpenCafeLounge && (
+                <button
+                  type="button"
+                  onClick={onOpenCafeLounge}
+                  className="min-h-[64px] p-3.5 rounded-2xl bg-gradient-to-br from-[#164E9F] to-[#0D336B] text-white border border-sky-300/40 shadow-md hover:brightness-110 active:scale-[0.99] transition-all flex items-center gap-3 text-start"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                    <Coffee className="w-5 h-5 text-amber-300" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="font-extrabold text-sm block truncate">
+                      {language === 'ar'
+                        ? 'القعدة التونسية'
+                        : language === 'fr'
+                        ? 'Café Tunisien'
+                        : 'Tunisian Café'}
+                    </span>
+                    <span className="text-[11px] text-sky-100 truncate block">
+                      {language === 'ar'
+                        ? 'تاي بالنعناع · عود · دردشة'
+                        : language === 'fr'
+                        ? 'Thé Menthe · Oud · Détente'
+                        : 'Mint Tea · Oud · Hangout'}
+                    </span>
+                  </div>
+                </button>
+              )}
+            </div>
           )}
 
           {/* Continue Saved Game Banner */}
@@ -1574,6 +1639,36 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                       }}
                     />
                   </div>
+                </div>
+              )}
+
+              {/* Waiting-Room Entertainment: Mini-Games & Tunisian Café */}
+              {(onOpenMiniGames || onOpenCafeLounge) && (
+                <div className="grid grid-cols-2 gap-2">
+                  {onOpenMiniGames && (
+                    <button
+                      type="button"
+                      onClick={onOpenMiniGames}
+                      className="min-h-[42px] px-3 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-900 text-xs font-extrabold inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Gamepad2 className="w-4 h-4 text-[#C8102E] shrink-0" />
+                      <span className="truncate">
+                        {language === 'ar' ? 'ليدو والمنقلة' : 'Ludo & Manqala'}
+                      </span>
+                    </button>
+                  )}
+                  {onOpenCafeLounge && (
+                    <button
+                      type="button"
+                      onClick={onOpenCafeLounge}
+                      className="min-h-[42px] px-3 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 text-xs font-extrabold inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Coffee className="w-4 h-4 text-[#164E9F] shrink-0" />
+                      <span className="truncate">
+                        {language === 'ar' ? 'القعدة التونسية' : 'Tunisian Café'}
+                      </span>
+                    </button>
+                  )}
                 </div>
               )}
 

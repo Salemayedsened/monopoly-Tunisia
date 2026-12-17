@@ -4,18 +4,22 @@ import { WebSocket, WebSocketServer } from 'ws';
 import type {
   AccessoryId,
   AIDifficulty,
+  CharacterAnimState,
   CharacterSkinId,
   ChatMessage,
   CoopMissionState,
   CountryCode,
   EmoteId,
   GameState,
+  MiniGameType,
+  OnlineReactionPayload,
   OutfitStyleId,
   PetCompanionId,
   PlayerTitleId,
   PublicRoomSummary,
   RoomPeer,
   RoomState,
+  StickerReactionKind,
   TokenId,
 } from '../src/types/game.ts';
 import { createInitialCoopMission } from '../src/data/tunisianSystems.ts';
@@ -53,7 +57,27 @@ const VALID_ACCESSORIES: ReadonlySet<AccessoryId> = new Set([
   'lantern',
   'chechia',
 ]);
-const VALID_EMOTES: ReadonlySet<EmoteId> = new Set(['dance', 'laugh', 'wave', 'victory']);
+const VALID_EMOTES: ReadonlySet<EmoteId> = new Set([
+  'dance',
+  'laugh',
+  'wave',
+  'victory',
+  'slap_loss',
+  'bankrupt_shock',
+  'tunisian_dance',
+]);
+const VALID_ANIM_STATES: ReadonlySet<CharacterAnimState> = new Set([
+  'idle',
+  'dance',
+  'tunisian_dance',
+  'laugh',
+  'wave',
+  'victory',
+  'react',
+  'slap_loss',
+  'bankrupt_shock',
+]);
+const VALID_MINIGAMES: ReadonlySet<MiniGameType> = new Set(['ludo', 'mancala', 'challenge']);
 const VALID_DIFFICULTIES: ReadonlySet<AIDifficulty> = new Set(['casual', 'strategist', 'tycoon']);
 const VALID_COUNTRIES: ReadonlySet<CountryCode> = new Set([
   'TN',
@@ -170,7 +194,7 @@ function sanitizeRoomTitle(raw: unknown, hostName: string): string {
 
 function sanitizeChatText(raw: unknown): string {
   if (typeof raw !== 'string') return '';
-  return raw.replace(/[\u0000-\u001F<>]/g, '').trim().slice(0, 200);
+  return raw.replace(/[\u0000-\u001F<>]/g, '').trim().slice(0, 800);
 }
 
 function sanitizeRoomCode(raw: unknown): string {
@@ -879,6 +903,81 @@ export class MultiplayerServer {
           seatPlayerId: peer.seatPlayerId,
           emote,
         });
+        return;
+      }
+
+      case 'player:reaction': {
+        if (!meta.roomCode || !meta.clientId) return;
+        const room = this.rooms.get(meta.roomCode);
+        if (!room) return;
+        const peer = room.peers.find((p) => p.clientId === meta.clientId);
+        if (!peer) return;
+
+        const kind: StickerReactionKind = msg['kind'] === 'sticker' ? 'sticker' : 'emoji';
+        const rawValue = typeof msg['value'] === 'string' ? msg['value'].replace(/[\u0000-\u001F<>]/g, '').trim().slice(0, 48) : '';
+        if (!rawValue) return;
+        const label =
+          typeof msg['label'] === 'string'
+            ? msg['label'].replace(/[\u0000-\u001F<>]/g, '').trim().slice(0, 64)
+            : undefined;
+        const targetPlayerId =
+          typeof msg['targetPlayerId'] === 'string'
+            ? msg['targetPlayerId'].replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || undefined
+            : undefined;
+        const animState =
+          typeof msg['animState'] === 'string' && VALID_ANIM_STATES.has(msg['animState'] as CharacterAnimState)
+            ? (msg['animState'] as CharacterAnimState)
+            : undefined;
+
+        const targetPeer = targetPlayerId
+          ? room.peers.find((p) => p.seatPlayerId === targetPlayerId)
+          : undefined;
+        const payload: OnlineReactionPayload = {
+          id: `rx_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+          fromClientId: peer.clientId,
+          seatPlayerId: peer.seatPlayerId,
+          senderName: peer.name,
+          senderToken: peer.token,
+          kind,
+          value: rawValue,
+          label,
+          targetPlayerId,
+          targetName: targetPeer?.name,
+          animState,
+          createdAt: Date.now(),
+        };
+
+        this.broadcastRoom(room, {
+          type: 'player:reaction',
+          reaction: payload,
+        });
+        return;
+      }
+
+      case 'minigame:sync': {
+        if (!meta.roomCode || !meta.clientId) return;
+        const room = this.rooms.get(meta.roomCode);
+        if (!room) return;
+        const peer = room.peers.find((p) => p.clientId === meta.clientId);
+        if (!peer) return;
+
+        const minigameType = msg['minigameType'];
+        if (typeof minigameType !== 'string' || !VALID_MINIGAMES.has(minigameType as MiniGameType)) return;
+        const state = msg['state'];
+        if (!state || typeof state !== 'object' || Array.isArray(state)) return;
+
+        this.broadcastRoom(
+          room,
+          {
+            type: 'minigame:sync',
+            minigameType,
+            senderClientId: peer.clientId,
+            senderName: peer.name,
+            state,
+            updatedAt: Date.now(),
+          },
+          peer.clientId
+        );
         return;
       }
 

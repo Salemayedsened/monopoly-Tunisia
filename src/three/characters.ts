@@ -32,6 +32,11 @@ export interface CharacterRig {
   coastalAttireGroup: THREE.Group;
   jailAttireGroup: THREE.Group;
   brows: THREE.Mesh[];
+  mouth: THREE.Mesh;
+  slapBuddy: {
+    root: THREE.Group;
+    arm: THREE.Group;
+  };
   token: TokenId;
   skinId: CharacterSkinId;
 }
@@ -247,6 +252,13 @@ export function createCharacterRig(
   const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.23, 18, 16), skinMat);
   headMesh.castShadow = true;
   head.add(headMesh);
+
+  const mouth = new THREE.Mesh(
+    new THREE.BoxGeometry(0.11, 0.032, 0.035),
+    makeMat(0x7f1d1d, 0.45, 0.05)
+  );
+  mouth.position.set(0, -0.095, 0.215);
+  head.add(mouth);
 
   let capeOrTail: THREE.Object3D | undefined;
   let brows: THREE.Mesh[] = [];
@@ -742,6 +754,32 @@ export function createCharacterRig(
   applyVisibility(coastalAttireGroup, false);
   applyVisibility(jailAttireGroup, false);
 
+  // Cartoon Slap-Buddy Companion (visible only during 'slap_loss' comedic reaction)
+  const slapBuddyRoot = new THREE.Group();
+  slapBuddyRoot.position.set(-0.62, 0.05, 0.14);
+  slapBuddyRoot.rotation.y = 0.72;
+  slapBuddyRoot.visible = false;
+
+  const buddyCoatMat = makeMat(0xf59e0b, 0.6, 0.08);
+  const buddyBody = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.42, 12), buddyCoatMat);
+  buddyBody.position.y = 0.45;
+  buddyBody.castShadow = true;
+  const buddyHead = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 12), skinMat);
+  buddyHead.position.y = 0.82;
+  buddyHead.castShadow = true;
+  const buddyChechia = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.12, 12), crimsonMat);
+  buddyChechia.position.y = 0.98;
+  const buddyArm = new THREE.Group();
+  buddyArm.position.set(0.18, 0.65, 0.04);
+  const buddySleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.34, 8), buddyCoatMat);
+  buddySleeve.position.y = 0.16;
+  const buddyGlove = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), makeMat(0xef4444, 0.4, 0.05));
+  buddyGlove.scale.set(1.25, 0.9, 1.15);
+  buddyGlove.position.y = 0.36;
+  buddyArm.add(buddySleeve, buddyGlove);
+  slapBuddyRoot.add(buddyBody, buddyHead, buddyChechia, buddyArm);
+  root.add(slapBuddyRoot);
+
   return {
     root,
     bodyGroup,
@@ -757,6 +795,11 @@ export function createCharacterRig(
     coastalAttireGroup,
     jailAttireGroup,
     brows,
+    mouth,
+    slapBuddy: {
+      root: slapBuddyRoot,
+      arm: buddyArm,
+    },
     token,
     skinId,
   };
@@ -782,6 +825,42 @@ export function setCharacterWorried(rig: CharacterRig, worried: boolean): void {
     const side = (brow.userData.side as number) || 1;
     brow.rotation.z = worried ? side * 0.34 : side * -0.12;
   });
+}
+
+export function setCharacterExpression(
+  rig: CharacterRig,
+  expr: 'neutral' | 'happy' | 'shock' | 'sad'
+): void {
+  rig.brows.forEach((brow) => {
+    const side = (brow.userData.side as number) || 1;
+    if (expr === 'sad') {
+      brow.rotation.z = side * 0.38;
+      brow.position.y = 0.095;
+    } else if (expr === 'shock') {
+      brow.rotation.z = side * -0.26;
+      brow.position.y = 0.132;
+    } else if (expr === 'happy') {
+      brow.rotation.z = side * -0.2;
+      brow.position.y = 0.112;
+    } else {
+      brow.rotation.z = side * -0.12;
+      brow.position.y = 0.1;
+    }
+  });
+
+  if (expr === 'shock') {
+    rig.mouth.scale.set(0.85, 2.75, 1.2);
+    rig.mouth.position.y = -0.1;
+  } else if (expr === 'sad') {
+    rig.mouth.scale.set(1.08, 1.15, 1.0);
+    rig.mouth.position.y = -0.105;
+  } else if (expr === 'happy') {
+    rig.mouth.scale.set(1.35, 1.35, 1.0);
+    rig.mouth.position.y = -0.09;
+  } else {
+    rig.mouth.scale.set(1.0, 1.0, 1.0);
+    rig.mouth.position.y = -0.095;
+  }
 }
 
 export function createNpcRig(outfit: NpcOutfitId): NpcRig {
@@ -1055,14 +1134,44 @@ export function updateCharacterAnimation(
     phoneGroup,
     capeOrTail,
     petGroup,
+    slapBuddy,
     token,
   } = rig;
   phoneGroup.visible =
-    usingPhone && !inJail && state !== 'victory' && state !== 'react' && state !== 'dance';
-  setCharacterWorried(rig, inJail || state === 'react');
+    usingPhone &&
+    !inJail &&
+    state !== 'victory' &&
+    state !== 'react' &&
+    state !== 'dance' &&
+    state !== 'tunisian_dance' &&
+    state !== 'slap_loss' &&
+    state !== 'bankrupt_shock';
+
+  slapBuddy.root.visible = state === 'slap_loss';
+
+  if (state === 'bankrupt_shock' || state === 'react') {
+    setCharacterExpression(rig, 'shock');
+  } else if (state === 'slap_loss' || inJail) {
+    setCharacterExpression(rig, 'sad');
+  } else if (
+    state === 'victory' ||
+    state === 'dance' ||
+    state === 'tunisian_dance' ||
+    state === 'laugh' ||
+    state === 'wave'
+  ) {
+    setCharacterExpression(rig, 'happy');
+  } else {
+    setCharacterExpression(rig, 'neutral');
+  }
 
   if (petGroup) {
-    const moving = state === 'walk' || state === 'run' || state === 'dance' || state === 'victory';
+    const moving =
+      state === 'walk' ||
+      state === 'run' ||
+      state === 'dance' ||
+      state === 'tunisian_dance' ||
+      state === 'victory';
     petGroup.position.y = moving
       ? Math.abs(Math.sin(elapsed * 8)) * 0.12
       : Math.sin(elapsed * 2.6) * 0.03;
@@ -1212,6 +1321,68 @@ export function updateCharacterAnimation(
     leftArm.rotation.z = 0.42;
     rightArm.rotation.z = -0.42;
     head.rotation.z = Math.sin(elapsed * 7) * 0.14;
+    return;
+  }
+
+  if (state === 'tunisian_dance') {
+    // Festive Tunisian Rboukh / Mezoued shoulder-pop & celebratory steps
+    const beat = elapsed * 11.5;
+    bodyGroup.position.y = Math.abs(Math.sin(beat)) * 0.22;
+    bodyGroup.rotation.x = Math.sin(beat * 0.5) * 0.08;
+    bodyGroup.rotation.y = Math.sin(beat * 0.5) * 0.52;
+    bodyGroup.rotation.z = Math.cos(beat) * 0.14;
+    leftArm.rotation.x = -2.0 + Math.sin(beat * 2) * 0.35;
+    rightArm.rotation.x = -2.0 - Math.sin(beat * 2) * 0.35;
+    leftArm.rotation.z = 0.55 + Math.cos(beat) * 0.28;
+    rightArm.rotation.z = -0.55 - Math.cos(beat) * 0.28;
+    leftLeg.rotation.x = Math.sin(beat) * 0.38;
+    rightLeg.rotation.x = -Math.sin(beat) * 0.38;
+    head.rotation.y = Math.sin(beat * 0.5) * 0.28;
+    head.rotation.z = Math.sin(beat) * 0.18;
+    return;
+  }
+
+  if (state === 'slap_loss') {
+    // Comedic cartoon head-tap by Tunisian slapBuddy + dizzy dramatic loser recoil
+    const swing = Math.sin(elapsed * 6.8);
+    const impact = Math.max(0, swing);
+    slapBuddy.root.position.y = 0.05 + Math.abs(Math.sin(elapsed * 3.4)) * 0.06;
+    slapBuddy.arm.rotation.z = -0.25 - swing * 0.88;
+    slapBuddy.arm.rotation.x = -0.45 + impact * 0.4;
+
+    bodyGroup.position.y = Math.abs(Math.sin(elapsed * 6.8)) * 0.06;
+    bodyGroup.rotation.x = 0.1 * impact;
+    bodyGroup.rotation.y = -0.18 + Math.sin(elapsed * 12) * 0.14;
+    bodyGroup.rotation.z = -0.18 * impact + Math.sin(elapsed * 14) * 0.08;
+    leftArm.rotation.x = -1.65;
+    rightArm.rotation.x = -1.65;
+    leftArm.rotation.z = -0.3;
+    rightArm.rotation.z = 0.3;
+    leftLeg.rotation.x = Math.sin(elapsed * 10) * 0.14;
+    rightLeg.rotation.x = -Math.sin(elapsed * 10) * 0.14;
+    head.rotation.z = -0.34 * impact + Math.sin(elapsed * 16) * 0.12;
+    head.rotation.y = Math.sin(elapsed * 13) * 0.32;
+    head.rotation.x = 0.14 * impact;
+    return;
+  }
+
+  if (state === 'bankrupt_shock') {
+    // Dramatic hands-on-head bankruptcy shock ("يا حسرة!")
+    const shake = Math.sin(elapsed * 19);
+    const kneel = Math.sin(elapsed * 5.5) * 0.05;
+    bodyGroup.position.y = Math.max(0, kneel);
+    bodyGroup.rotation.x = -0.16;
+    bodyGroup.rotation.y = Math.sin(elapsed * 4.5) * 0.18;
+    bodyGroup.rotation.z = shake * 0.1;
+    leftArm.rotation.x = -2.42 + shake * 0.08;
+    rightArm.rotation.x = -2.42 - shake * 0.08;
+    leftArm.rotation.z = -0.42;
+    rightArm.rotation.z = 0.42;
+    leftLeg.rotation.x = shake * 0.09;
+    rightLeg.rotation.x = -shake * 0.09;
+    head.rotation.x = -0.18 + Math.sin(elapsed * 8) * 0.08;
+    head.rotation.y = shake * 0.25;
+    head.rotation.z = shake * 0.08;
     return;
   }
 

@@ -1,17 +1,22 @@
 import {
   AccessoryId,
   AIDifficulty,
+  CharacterAnimState,
   CharacterSkinId,
   ChatMessage,
   CountryCode,
   EmoteId,
   GameState,
   LocalizedText,
+  MiniGameSyncEnvelope,
+  MiniGameType,
+  OnlineReactionPayload,
   OutfitStyleId,
   PetCompanionId,
   PlayerTitleId,
   PublicRoomSummary,
   RoomState,
+  StickerReactionKind,
   TokenId,
 } from '../types/game';
 
@@ -63,6 +68,8 @@ export interface MultiplayerEvents {
   onChatMessage?: (message: ChatMessage) => void;
   onPrivateMessage?: (message: ChatMessage) => void;
   onPlayerEmote?: (payload: { fromClientId: string; seatPlayerId: string; emote: EmoteId }) => void;
+  onPlayerReaction?: (payload: OnlineReactionPayload) => void;
+  onMiniGameSync?: (payload: MiniGameSyncEnvelope) => void;
   onGameSync?: (payload: {
     gameState: GameState;
     version: number;
@@ -557,6 +564,21 @@ export class MultiplayerVoiceClient {
 
   public sendEmote(emote: EmoteId) {
     this.sendRaw({ type: 'player:emote', emote });
+  }
+
+  public sendReaction(params: {
+    kind: StickerReactionKind;
+    value: string;
+    label?: string;
+    targetPlayerId?: string;
+    animState?: CharacterAnimState;
+  }) {
+    this.sendRaw({ type: 'player:reaction', ...params });
+  }
+
+  public sendMiniGameSync(minigameType: MiniGameType, state: Record<string, unknown>) {
+    if (!this.room) return;
+    this.sendRaw({ type: 'minigame:sync', minigameType, state });
   }
 
   public updateLobby(patch: {
@@ -1162,6 +1184,32 @@ export class MultiplayerVoiceClient {
         const emote = msg['emote'] as EmoteId | undefined;
         if (seatPlayerId && emote) {
           this.events.onPlayerEmote?.({ fromClientId, seatPlayerId, emote });
+        }
+        return;
+      }
+
+      case 'player:reaction': {
+        const reaction = msg['reaction'] as OnlineReactionPayload | undefined;
+        if (reaction && !this.blockedPeerIds.has(reaction.fromClientId)) {
+          this.events.onPlayerReaction?.(reaction);
+        }
+        return;
+      }
+
+      case 'minigame:sync': {
+        const minigameType = msg['minigameType'] as MiniGameType | undefined;
+        const senderClientId = String(msg['senderClientId'] || '');
+        const senderName = String(msg['senderName'] || '');
+        const state = msg['state'] as Record<string, unknown> | undefined;
+        const updatedAt = Number(msg['updatedAt'] ?? Date.now());
+        if (minigameType && state && senderClientId !== this.clientId) {
+          this.events.onMiniGameSync?.({
+            minigameType,
+            senderClientId,
+            senderName,
+            state,
+            updatedAt,
+          });
         }
         return;
       }

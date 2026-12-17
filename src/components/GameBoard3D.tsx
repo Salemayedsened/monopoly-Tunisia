@@ -105,6 +105,7 @@ interface GameBoard3DProps {
   onEncounterUseJailCard?: () => void;
   onEncounterClose?: () => void;
   winnerId?: string | null;
+  comedicAnimationsEnabled?: boolean;
 }
 
 interface ActorRuntime {
@@ -168,6 +169,7 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
   onEncounterUseJailCard,
   onEncounterClose,
   winnerId = null,
+  comedicAnimationsEnabled = true,
 }) => {
   const t = TRANSLATIONS[language];
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -204,6 +206,7 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
     onEncounterTapProp,
     onEncounterJailLocked,
     winnerId,
+    comedicAnimationsEnabled,
   });
   propsRef.current = {
     players,
@@ -225,6 +228,7 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
     onEncounterTapProp,
     onEncounterJailLocked,
     winnerId,
+    comedicAnimationsEnabled,
   };
 
   const boardCtrlRef = useRef<Board3DController | null>(null);
@@ -594,14 +598,24 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
 
       // Animate all character rigs (2-6 players) & step-by-step path walking
       const nowMs = Date.now();
+      const allowComedic = propsRef.current.comedicAnimationsEnabled;
       currPlayers.forEach((p) => {
         const actor = actors.get(p.id);
         if (!actor) return;
-        actor.rig.root.visible = !p.bankrupt;
-        if (p.bankrupt) return;
+        const activeOverride = overrides[p.id];
+        const showBankruptShock =
+          p.bankrupt &&
+          allowComedic &&
+          Boolean(
+            activeOverride &&
+              activeOverride.state === 'bankrupt_shock' &&
+              activeOverride.until > nowMs
+          );
+        actor.rig.root.visible = !p.bankrupt || showBankruptShock;
+        if (p.bankrupt && !showBankruptShock) return;
 
         // Start next step if queued
-        if (!actor.isMoving && actor.stepQueue.length > 0) {
+        if (!actor.isMoving && actor.stepQueue.length > 0 && !p.bankrupt) {
           const nextSq = actor.stepQueue.shift()!;
           const tr = getSquare3DTransform(nextSq);
           const isFinal = actor.stepQueue.length === 0;
@@ -659,14 +673,23 @@ export const GameBoard3D: React.FC<GameBoard3DProps> = ({
           actor.rig.root.position.set(actor.visualX, BOARD_TOP_Y, actor.visualZ);
           actor.rig.root.rotation.y = actor.visualYaw;
 
-          const override = overrides[p.id];
-          if (override && override.until > nowMs) {
-            animState = override.state;
+          if (activeOverride && activeOverride.until > nowMs) {
+            if (
+              !allowComedic &&
+              (activeOverride.state === 'slap_loss' || activeOverride.state === 'bankrupt_shock')
+            ) {
+              animState = 'react';
+            } else {
+              animState = activeOverride.state;
+            }
           }
         }
 
         const isUsingPhone = p.id === currPlayer.id && (phoneOpen || musicPlaying);
-        const effectiveAnim: CharacterAnimState = propsRef.current.winnerId === p.id ? 'victory' : animState;
+        const winnerDance: CharacterAnimState =
+          Math.floor(elapsed / 2.6) % 2 === 0 ? 'victory' : 'tunisian_dance';
+        const effectiveAnim: CharacterAnimState =
+          propsRef.current.winnerId === p.id ? winnerDance : animState;
         updateCharacterAnimation(actor.rig, effectiveAnim, elapsed, p.inJail && !actor.isMoving, isUsingPhone);
       });
 

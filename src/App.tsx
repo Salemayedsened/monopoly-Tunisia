@@ -3,12 +3,14 @@ import {
   ArrowLeft,
   Briefcase,
   Check,
+  Coffee,
   Coins,
   Compass,
   Copy,
   Crown,
   Dices,
   Eye,
+  Gamepad2,
   Gavel,
   Gem,
   Gift,
@@ -96,10 +98,21 @@ const TunisianActivitiesModal = lazy(() =>
     default: m.TunisianActivitiesModal,
   }))
 );
+const MiniGamesHubModal = lazy(() =>
+  import('./components/MiniGamesHubModal').then((m) => ({
+    default: m.MiniGamesHubModal,
+  }))
+);
+const TunisianCafeLoungeModal = lazy(() =>
+  import('./components/TunisianCafeLoungeModal').then((m) => ({
+    default: m.TunisianCafeLoungeModal,
+  }))
+);
 import { ParticleBurstKind } from './three/particles3d';
 import { getSquareRegion } from './three/weather3d';
 import { BOARD_SQUARES, GROUP_COLORS, SURPRISE_CARDS } from './data/boardData';
 import { BUILTIN_TUNISIA_TRACKS } from './data/musicCatalog';
+import { MATCH_REACTION_EMOJIS, TUNISIAN_ANIMATED_STICKERS } from './data/reactionsData';
 import { getSquareWorldConfig } from './data/squareWorlds';
 import {
   createInitialCoopMission,
@@ -138,9 +151,12 @@ import {
   Language,
   LeaderboardEntry,
   LogEntry,
+  MiniGameSyncEnvelope,
+  MiniGameType,
   MissionId,
   MusicTrack,
   MysteryBoxTier,
+  OnlineReactionPayload,
   OutfitStyleId,
   PetCompanionId,
   Player,
@@ -155,6 +171,7 @@ import {
   ResolvedWeather,
   RoomState,
   SocialStateResponse,
+  StickerReactionKind,
   TimeOfDayMode,
   TokenId,
   TunisianActivityId,
@@ -298,6 +315,8 @@ export default function App() {
   const [privateMessages, setPrivateMessages] = useState<ChatMessage[]>([]);
   const [mutedPeerIds, setMutedPeerIds] = useState<string[]>([]);
   const [blockedPeerIds, setBlockedPeerIds] = useState<string[]>([]);
+  const blockedPeerIdsRef = useRef<string[]>([]);
+  blockedPeerIdsRef.current = blockedPeerIds;
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [voiceErrorCode, setVoiceErrorCode] = useState<VoiceErrorCode | null>(null);
   const [micPermission, setMicPermission] = useState<MicPermissionStatus>('unknown');
@@ -313,6 +332,21 @@ export default function App() {
   const [tournamentsOpen, setTournamentsOpen] = useState(false);
   const [friendsChatOpen, setFriendsChatOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [miniGamesOpen, setMiniGamesOpen] = useState(false);
+  const [cafeLoungeOpen, setCafeLoungeOpen] = useState(false);
+  const [latestMiniGameSync, setLatestMiniGameSync] = useState<MiniGameSyncEnvelope | null>(null);
+  const [floatingReactions, setFloatingReactions] = useState<OnlineReactionPayload[]>([]);
+  const [reactionTargetId, setReactionTargetId] = useState<string>('all');
+  const [comedicAnimationsEnabled, setComedicAnimationsEnabled] = useState<boolean>(() => {
+    try {
+      const raw = window.localStorage.getItem('mt_comedic_anims_v1');
+      return raw === null ? true : raw === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const comedicEnabledRef = useRef(comedicAnimationsEnabled);
+  comedicEnabledRef.current = comedicAnimationsEnabled;
 
   // Rewards, Missions, Tournaments, Account & Social Progression State
   const deviceIdentityRef = useRef(getOrCreateDevicePlayerIdentity());
@@ -475,7 +509,7 @@ export default function App() {
     }
   }, [musicVolume, muted, spotifyDeviceId, musicPlaying]);
 
-  // Splash-ONLY opening music controller (stops immediately on Enter / game start, never plays during matches)
+  // Opening & Main-Menu-ONLY music controller (stops immediately on match start, never plays during matches)
   useEffect(() => {
     backgroundMusic.initAndAutoStart();
     return () => {
@@ -484,13 +518,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const onSplashOnly = welcomeOpen && !game;
+    const onMenuOrSplash = !game;
     backgroundMusic.updateConfig({
-      playing: onSplashOnly && musicPlaying,
+      playing: onMenuOrSplash && musicPlaying,
       muted,
       volume: musicVolume,
     });
-    if (!onSplashOnly) {
+    if (!onMenuOrSplash) {
       backgroundMusic.stop();
     }
 
@@ -503,10 +537,10 @@ export default function App() {
         spotifyPause(spotifyDeviceId).catch(() => {});
       }
     }
-  }, [welcomeOpen, game, musicPlaying, muted, musicVolume, spotifyDeviceId]);
+  }, [game, musicPlaying, muted, musicVolume, spotifyDeviceId]);
 
   useEffect(() => {
-    if (!welcomeOpen || game) return;
+    if (game) return;
     const handleUnlockMusic = () => {
       backgroundMusic.unlock();
     };
@@ -516,7 +550,7 @@ export default function App() {
       window.removeEventListener('pointerdown', handleUnlockMusic);
       window.removeEventListener('keydown', handleUnlockMusic);
     };
-  }, [welcomeOpen, game]);
+  }, [game]);
 
   const stepTrackRef = useRef<(delta: 1 | -1) => void>(() => {});
 
@@ -977,6 +1011,27 @@ export default function App() {
           ...prev,
           [seatPlayerId]: { state: anim, until: Date.now() + 2600 },
         }));
+      },
+      onPlayerReaction: (reaction) => {
+        if (blockedPeerIdsRef.current.includes(reaction.fromClientId)) return;
+        setFloatingReactions((prev) => [...prev.slice(-7), reaction]);
+        window.setTimeout(() => {
+          setFloatingReactions((prev) => prev.filter((r) => r.id !== reaction.id));
+        }, 3200);
+        if (reaction.animState) {
+          const targetSeat = reaction.targetPlayerId || reaction.seatPlayerId;
+          if (targetSeat) {
+            setActiveAnimOverrides((prev) => ({
+              ...prev,
+              [targetSeat]: { state: reaction.animState!, until: Date.now() + 2600 },
+            }));
+          }
+        }
+        if (reaction.kind === 'sticker') sound.celebrate();
+        else sound.click();
+      },
+      onMiniGameSync: (envelope) => {
+        setLatestMiniGameSync(envelope);
       },
       onGameSync: ({ gameState, triggerDiceRoll }) => {
         isRemoteSyncRef.current = true;
@@ -1820,6 +1875,155 @@ export default function App() {
     [game, mySeatPlayerId, onlineRoom]
   );
 
+  const handleToggleComedicAnimations = useCallback(() => {
+    setComedicAnimationsEnabled((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('mt_comedic_anims_v1', String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  const handleSendReaction = useCallback(
+    (params: {
+      kind: StickerReactionKind;
+      value: string;
+      label?: string;
+      animState?: CharacterAnimState;
+      targetPlayerId?: string;
+    }) => {
+      const effectiveTarget =
+        params.targetPlayerId !== undefined
+          ? params.targetPlayerId
+          : reactionTargetId !== 'all'
+          ? reactionTargetId
+          : undefined;
+
+      const senderSeat =
+        onlineRoom && mySeatPlayerId
+          ? mySeatPlayerId
+          : game?.players.find((p) => !p.isAI)?.id || game?.players[game.currentPlayerIndex]?.id;
+
+      const senderName =
+        (onlineRoom
+          ? onlineRoom.peers.find((p) => p.clientId === myClientId)?.name
+          : game?.players.find((p) => p.id === senderSeat)?.name) ||
+        profiles[0]?.name ||
+        'Hannibal';
+
+      if (params.animState) {
+        const animTarget = effectiveTarget || senderSeat;
+        if (animTarget) {
+          setActiveAnimOverrides((prev) => ({
+            ...prev,
+            [animTarget]: { state: params.animState!, until: Date.now() + 2600 },
+          }));
+        }
+      }
+
+      if (params.animState === 'laugh') laughterPlayer.playNext();
+      else if (params.animState === 'slap_loss') sound.grumble();
+      else if (params.kind === 'sticker') sound.celebrate();
+      else sound.click();
+
+      if (onlineRoom && mpClientRef.current) {
+        mpClientRef.current.sendReaction({
+          kind: params.kind,
+          value: params.value,
+          label: params.label,
+          targetPlayerId: effectiveTarget,
+          animState: params.animState,
+        });
+      } else {
+        const localReaction: OnlineReactionPayload = {
+          id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          fromClientId: 'local',
+          seatPlayerId: senderSeat || 'p_1',
+          senderName,
+          senderToken:
+            (onlineRoom
+              ? onlineRoom.peers.find((p) => p.clientId === myClientId)?.token
+              : game?.players.find((p) => p.id === senderSeat)?.token) ||
+            profiles[0]?.preferredToken ||
+            'carthage',
+          targetPlayerId: effectiveTarget,
+          targetName: effectiveTarget
+            ? game?.players.find((p) => p.id === effectiveTarget)?.name
+            : undefined,
+          kind: params.kind,
+          value: params.value,
+          label: params.label,
+          animState: params.animState,
+          createdAt: Date.now(),
+        };
+        setFloatingReactions((prev) => [...prev.slice(-7), localReaction]);
+        window.setTimeout(() => {
+          setFloatingReactions((prev) => prev.filter((r) => r.id !== localReaction.id));
+        }, 3200);
+      }
+    },
+    [game, myClientId, mySeatPlayerId, onlineRoom, profiles, reactionTargetId]
+  );
+
+  const handleBroadcastMiniGameSync = useCallback(
+    (minigameType: MiniGameType, state: Record<string, unknown>) => {
+      mpClientRef.current?.sendMiniGameSync(minigameType, state);
+    },
+    []
+  );
+
+  const handleRecordMiniGameWin = useCallback(
+    (kind: MiniGameType, points: number, coins: number) => {
+      sound.oudFlourish();
+      setActivityStats((prev) => {
+        const next: ActivityProgressStats = {
+          ...prev,
+          activitiesPlayed: prev.activitiesPlayed + 1,
+          totalActivityDinars: prev.totalActivityDinars + coins,
+          ludoWins: (prev.ludoWins ?? 0) + (kind === 'ludo' ? 1 : 0),
+          mancalaWins: (prev.mancalaWins ?? 0) + (kind === 'mancala' ? 1 : 0),
+          challengeWins: (prev.challengeWins ?? 0) + (kind === 'challenge' ? 1 : 0),
+          miniGamePoints: (prev.miniGamePoints ?? 0) + points,
+        };
+        saveActivityStats(next);
+        return next;
+      });
+      emitMissionEvent('minigame_win');
+      if (onlineRoom && coins > 0) {
+        mpClientRef.current?.reportCoopProgress('dinars', coins);
+        mpClientRef.current?.reportCoopProgress('activities', 1);
+      }
+      if (game && coins > 0) {
+        const targetId =
+          onlineRoom && mySeatPlayerId
+            ? mySeatPlayerId
+            : game.players.find((p) => !p.isAI)?.id || game.players[game.currentPlayerIndex]?.id;
+        if (targetId) {
+          spawnParticle(targetId, 'gold');
+          showCashToast(`+${coins} ${t.tnd}`, true);
+          setGame((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  players: prev.players.map((p) =>
+                    p.id === targetId ? { ...p, cash: p.cash + coins } : p
+                  ),
+                  logs: [
+                    makeLog(`${kind.toUpperCase()} +${points} pts / +${coins} ${t.tnd}`, 'lottery'),
+                    ...prev.logs,
+                  ].slice(0, 40),
+                }
+              : prev
+          );
+        }
+      }
+    },
+    [emitMissionEvent, game, mySeatPlayerId, onlineRoom, showCashToast, spawnParticle, t.tnd]
+  );
+
   const handleStartOnlineGame = useCallback(
     (isRematch = false) => {
       if (!onlineRoom || myClientId !== onlineRoom.hostClientId) return;
@@ -2000,7 +2204,9 @@ export default function App() {
         if (player.cash >= tax) {
           sound.grumble();
           laughterPlayer.playCategory('loss');
-          triggerReaction(player, 'rent', 'grumpy', 'react', 2200);
+          const taxAnim: CharacterAnimState =
+            comedicEnabledRef.current && tax >= 100 ? 'slap_loss' : 'react';
+          triggerReaction(player, 'rent', 'grumpy', taxAnim, 2700);
           spawnParticle(player.id, 'alert');
           showCashToast(`-${tax} ${t.tnd}`, false);
           const updatedPlayers = state.players.map((p, i) =>
@@ -2085,7 +2291,9 @@ export default function App() {
         if (player.cash >= rent) {
           sound.grumble();
           if (rent >= 80) laughterPlayer.playCategory('loss');
-          triggerReaction(player, 'rent', 'grumpy', 'react', 2300);
+          const rentAnim: CharacterAnimState =
+            comedicEnabledRef.current && rent >= 100 ? 'slap_loss' : 'react';
+          triggerReaction(player, 'rent', 'grumpy', rentAnim, 2700);
           spawnParticle(player.id, 'alert');
           showCashToast(`-${rent} ${t.tnd}`, false);
           emitMissionEvent('collect_rent', owner);
@@ -3124,6 +3332,24 @@ export default function App() {
     sound.grumble();
     laughterPlayer.playCategory('loss');
     spawnParticle(debtor.id, 'alert');
+    if (comedicEnabledRef.current) {
+      setReactionBubble({
+        id: Date.now(),
+        playerId: debtor.id,
+        text:
+          language === 'ar'
+            ? 'يا حسرة! طارت الفلوس 😭💸'
+            : language === 'fr'
+            ? 'Ya Hasra ! Ruiné 😭💸'
+            : 'Ya Hasra! Bankrupt! 😭💸',
+        mood: 'grumpy',
+      });
+      setActiveAnimOverrides((prev) => ({
+        ...prev,
+        [debtor.id]: { state: 'bankrupt_shock', until: Date.now() + 3500 },
+      }));
+      window.setTimeout(() => setReactionBubble(null), 3400);
+    }
     setGame((prev) => {
       if (!prev || !prev.pendingDebt) return prev;
       const d = prev.pendingDebt;
@@ -3499,6 +3725,8 @@ export default function App() {
           onOpenMicSetup={handleOpenMicSetup}
           onUnlockAudio={handleUnlockVoiceAudio}
           onOpenActivities={() => setActivitiesOpen(true)}
+          onOpenMiniGames={() => setMiniGamesOpen(true)}
+          onOpenCafeLounge={() => setCafeLoungeOpen(true)}
           onOpenWelcome={() => setWelcomeOpen(true)}
           onOpenTournaments={() => setTournamentsOpen(true)}
           onOpenFriendsChat={() => setFriendsChatOpen(true)}
@@ -3631,6 +3859,38 @@ export default function App() {
               onClaimReward={handleClaimActivityReward}
             />
           )}
+          {miniGamesOpen && (
+            <MiniGamesHubModal
+              open={miniGamesOpen}
+              language={language}
+              playerName={profiles[0]?.name || 'Hannibal'}
+              stats={activityStats}
+              onlineRoom={onlineRoom}
+              myClientId={myClientId}
+              remoteSync={latestMiniGameSync}
+              leaderboard={leaderboard?.entries || []}
+              onBroadcastSync={handleBroadcastMiniGameSync}
+              onRecordWin={handleRecordMiniGameWin}
+              onClose={() => setMiniGamesOpen(false)}
+            />
+          )}
+          {cafeLoungeOpen && (
+            <TunisianCafeLoungeModal
+              open={cafeLoungeOpen}
+              language={language}
+              playerName={profiles[0]?.name || 'Hannibal'}
+              playerToken={profiles[0]?.preferredToken || 'carthage'}
+              onlineRoom={onlineRoom}
+              myClientId={myClientId}
+              muted={muted}
+              onSendChat={handleSendChat}
+              onOpenMiniGames={() => {
+                setCafeLoungeOpen(false);
+                setMiniGamesOpen(true);
+              }}
+              onClose={() => setCafeLoungeOpen(false)}
+            />
+          )}
         </Suspense>
         <SettingsModal
           open={settingsOpen}
@@ -3645,6 +3905,7 @@ export default function App() {
           graphicsQuality={graphicsQuality}
           weatherMode={weatherMode}
           timeOfDayMode={timeOfDayMode}
+          comedicAnimationsEnabled={comedicAnimationsEnabled}
           onClose={() => setSettingsOpen(false)}
           onChangeLanguage={setLanguage}
           onToggleMute={handleToggleMute}
@@ -3654,6 +3915,7 @@ export default function App() {
           onChangeSfxVolume={handleChangeSfxVolume}
           onToggleSfxMute={handleToggleSfxMute}
           onTogglePushToTalk={handleTogglePushToTalk}
+          onToggleComedicAnimations={handleToggleComedicAnimations}
           onOpenMicSetup={() => {
             setSettingsOpen(false);
             handleOpenMicSetup();
@@ -3690,7 +3952,7 @@ export default function App() {
           onChangeLanguage={setLanguage}
           onToggleMute={handleToggleMute}
           onEnterGame={() => {
-            backgroundMusic.stop();
+            backgroundMusic.unlock();
             laughterPlayer.unlock();
             setWelcomeOpen(false);
           }}
@@ -3787,6 +4049,34 @@ export default function App() {
                 : language === 'fr'
                 ? 'Activités'
                 : 'Activities'}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              sound.click();
+              setMiniGamesOpen(true);
+            }}
+            aria-label="Ludo & Manqala"
+            className="min-h-[40px] px-2.5 rounded-xl border border-rose-700 bg-[#C8102E] hover:bg-[#a60d26] text-white text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          >
+            <Gamepad2 className="w-3.5 h-3.5 text-amber-300" />
+            <span className="hidden xl:inline">
+              {language === 'ar' ? 'ليدو ومنقلة' : 'Ludo & Manqala'}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              sound.click();
+              setCafeLoungeOpen(true);
+            }}
+            aria-label="Tunisian Café"
+            className="min-h-[40px] px-2.5 rounded-xl border border-[#164E9F] bg-[#164E9F] hover:bg-[#123d7e] text-white text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          >
+            <Coffee className="w-3.5 h-3.5 text-amber-300" />
+            <span className="hidden xl:inline">
+              {language === 'ar' ? 'القعدة' : 'Café'}
             </span>
           </button>
           <button
@@ -3972,7 +4262,30 @@ export default function App() {
       {/* Main Game Workspace */}
       <main className="flex-1 w-full max-w-7xl mx-auto px-2 sm:px-5 pt-2 sm:pt-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left/Center: 3D Tunisian Monopoly Board, Landmarks, Dice & Animated Characters */}
-        <section className="lg:col-span-7 xl:col-span-7 flex flex-col items-center">
+        <section className="lg:col-span-7 xl:col-span-7 flex flex-col items-center relative">
+          {floatingReactions.length > 0 && (
+            <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-40 flex flex-wrap justify-center gap-2 max-w-[92%]">
+              {floatingReactions.map((r) => (
+                <div
+                  key={r.id}
+                  className="px-3 py-1.5 rounded-2xl bg-slate-950/90 text-white border border-amber-300/60 shadow-xl flex items-center gap-2 animate-bounce"
+                >
+                  <span className="text-xl leading-none">
+                    {r.kind === 'sticker'
+                      ? TUNISIAN_ANIMATED_STICKERS.find((s) => s.id === r.value)?.emoji || r.value
+                      : r.value}
+                  </span>
+                  <div className="text-[11px] leading-tight">
+                    <span className="font-black text-amber-300">{r.senderName}</span>
+                    {r.targetName && (
+                      <span className="text-sky-200 font-bold"> → {r.targetName}</span>
+                    )}
+                    {r.label && <span className="block text-white/95 font-bold">{r.label}</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
           <GameBoard3D
             players={game.players}
             currentPlayer={currentPlayer}
@@ -3987,6 +4300,7 @@ export default function App() {
             weatherMode={weatherMode}
             timeOfDayMode={timeOfDayMode}
             graphicsQuality={graphicsQuality}
+            comedicAnimationsEnabled={comedicAnimationsEnabled}
             isPhoneOpen={phoneOpen}
             isMusicPlaying={false}
             reactionBubble={reactionBubble}
@@ -4229,30 +4543,91 @@ export default function App() {
             </div>
           </div>
 
-          {/* Live 3D Character Emote Reactions */}
-          <div className="bg-white rounded-2xl border border-slate-200 px-3 py-2 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-extrabold text-slate-600 inline-flex items-center gap-1 shrink-0">
-              <Smile className="w-3.5 h-3.5 text-[#C58B2A]" />
-              <span>
-                {language === 'ar' ? 'تعبيرات' : language === 'fr' ? 'Émotes' : 'Emotes'}
+          {/* Live 3D Character Emote, Emoji & Animated Tunisian Sticker Reactions */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[11px] font-extrabold text-slate-600 inline-flex items-center gap-1 shrink-0">
+                <Smile className="w-3.5 h-3.5 text-[#C58B2A]" />
+                <span>
+                  {language === 'ar' ? 'تفاعلات وملصقات' : language === 'fr' ? 'Réactions & Stickers' : 'Reactions & Emotes'}
+                </span>
               </span>
-            </span>
-            <div className="flex items-center gap-1.5 flex-wrap justify-end">
-              {(
-                [
-                  { id: 'dance' as EmoteId, en: 'Dance', fr: 'Danser', ar: 'رقص' },
-                  { id: 'laugh' as EmoteId, en: 'Laugh', fr: 'Rire', ar: 'ضحك' },
-                  { id: 'wave' as EmoteId, en: 'Wave', fr: 'Salut', ar: 'تحية' },
-                  { id: 'victory' as EmoteId, en: 'Celebrate', fr: 'Fêter', ar: 'احتفال' },
-                ] as const
-              ).map((em) => (
+              <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                {(
+                  [
+                    { id: 'dance' as EmoteId, en: 'Dance', fr: 'Danser', ar: 'رقص' },
+                    { id: 'laugh' as EmoteId, en: 'Laugh', fr: 'Rire', ar: 'ضحك' },
+                    { id: 'wave' as EmoteId, en: 'Wave', fr: 'Salut', ar: 'تحية' },
+                    { id: 'victory' as EmoteId, en: 'Celebrate', fr: 'Fêter', ar: 'احتفال' },
+                  ] as const
+                ).map((em) => (
+                  <button
+                    key={em.id}
+                    type="button"
+                    onClick={() => handleTriggerEmote(em.id)}
+                    className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-amber-50 border border-slate-200 hover:border-amber-300 text-[11px] font-extrabold text-slate-800 whitespace-nowrap transition-colors"
+                  >
+                    {em[language]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Target Player Selector + Quick Emojis */}
+            <div className="flex items-center gap-2">
+              <select
+                value={reactionTargetId}
+                onChange={(e) => setReactionTargetId(e.target.value)}
+                aria-label="Reaction Target"
+                className="min-h-[32px] px-2 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-700 shrink-0 max-w-[120px]"
+              >
+                <option value="all">{language === 'ar' ? 'الجميع' : language === 'fr' ? 'Tous' : 'All Players'}</option>
+                {game.players.map((pl) => (
+                  <option key={pl.id} value={pl.id}>
+                    → {pl.name}
+                  </option>
+                ))}
+              </select>
+              <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+                {MATCH_REACTION_EMOJIS.map((item) => (
+                  <button
+                    key={item.emoji}
+                    type="button"
+                    title={item.label[language]}
+                    onClick={() =>
+                      handleSendReaction({
+                        kind: 'emoji',
+                        value: item.emoji,
+                        label: item.label[language],
+                        animState: item.animState,
+                      })
+                    }
+                    className="w-8 h-8 rounded-lg bg-slate-50 hover:bg-amber-50 border border-slate-200 text-base flex items-center justify-center shrink-0 transition-transform active:scale-90"
+                  >
+                    {item.emoji}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Animated Tunisian Stickers */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {TUNISIAN_ANIMATED_STICKERS.map((stk) => (
                 <button
-                  key={em.id}
+                  key={stk.id}
                   type="button"
-                  onClick={() => handleTriggerEmote(em.id)}
-                  className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-amber-50 border border-slate-200 hover:border-amber-300 text-[11px] font-extrabold text-slate-800 whitespace-nowrap transition-colors"
+                  onClick={() =>
+                    handleSendReaction({
+                      kind: 'sticker',
+                      value: stk.id,
+                      label: stk.title[language],
+                      animState: stk.characterAnim,
+                    })
+                  }
+                  className={`px-2.5 py-1 rounded-xl bg-gradient-to-r ${stk.bgClass} text-white text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap shrink-0 shadow-xs hover:brightness-110 active:scale-95 transition-transform`}
                 >
-                  {em[language]}
+                  <span>{stk.emoji}</span>
+                  <span>{stk.title[language]}</span>
                 </button>
               ))}
             </div>
@@ -4309,6 +4684,7 @@ export default function App() {
                 myClientId={myClientId}
                 onSendMessage={handleSendChat}
                 onSendPrivateMessage={handleSendPrivateMessage}
+                onSendReaction={handleSendReaction}
                 onMutePeer={handleTogglePeerMute}
                 onBlockPeer={handleTogglePeerBlock}
                 onReportPeer={(peer, reason) =>
@@ -4838,6 +5214,7 @@ export default function App() {
         graphicsQuality={graphicsQuality}
         weatherMode={weatherMode}
         timeOfDayMode={timeOfDayMode}
+        comedicAnimationsEnabled={comedicAnimationsEnabled}
         onClose={() => setSettingsOpen(false)}
         onChangeLanguage={setLanguage}
         onToggleMute={handleToggleMute}
@@ -4847,6 +5224,7 @@ export default function App() {
         onChangeSfxVolume={handleChangeSfxVolume}
         onToggleSfxMute={handleToggleSfxMute}
         onTogglePushToTalk={handleTogglePushToTalk}
+        onToggleComedicAnimations={handleToggleComedicAnimations}
         onOpenMicSetup={() => {
           setSettingsOpen(false);
           handleOpenMicSetup();
@@ -4892,6 +5270,38 @@ export default function App() {
             initialActivity={activeActivityTab}
             onClose={() => setActivitiesOpen(false)}
             onClaimReward={handleClaimActivityReward}
+          />
+        )}
+        {miniGamesOpen && (
+          <MiniGamesHubModal
+            open={miniGamesOpen}
+            language={language}
+            playerName={currentPlayer.name}
+            stats={activityStats}
+            onlineRoom={onlineRoom}
+            myClientId={myClientId}
+            remoteSync={latestMiniGameSync}
+            leaderboard={leaderboard?.entries || []}
+            onBroadcastSync={handleBroadcastMiniGameSync}
+            onRecordWin={handleRecordMiniGameWin}
+            onClose={() => setMiniGamesOpen(false)}
+          />
+        )}
+        {cafeLoungeOpen && (
+          <TunisianCafeLoungeModal
+            open={cafeLoungeOpen}
+            language={language}
+            playerName={currentPlayer.name}
+            playerToken={currentPlayer.token}
+            onlineRoom={onlineRoom}
+            myClientId={myClientId}
+            muted={muted}
+            onSendChat={handleSendChat}
+            onOpenMiniGames={() => {
+              setCafeLoungeOpen(false);
+              setMiniGamesOpen(true);
+            }}
+            onClose={() => setCafeLoungeOpen(false)}
           />
         )}
       </Suspense>

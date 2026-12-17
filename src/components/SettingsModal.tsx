@@ -33,6 +33,7 @@ interface SettingsModalProps {
   graphicsQuality: GraphicsQuality;
   weatherMode: WeatherMode;
   timeOfDayMode: TimeOfDayMode;
+  comedicAnimationsEnabled?: boolean;
   onClose: () => void;
   onChangeLanguage: (lang: Language) => void;
   onToggleMute: () => void;
@@ -46,6 +47,7 @@ interface SettingsModalProps {
   onChangeGraphicsQuality: (q: GraphicsQuality) => void;
   onChangeWeatherMode: (w: WeatherMode) => void;
   onChangeTimeOfDayMode: (t: TimeOfDayMode) => void;
+  onToggleComedicAnimations?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -61,6 +63,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   graphicsQuality,
   weatherMode,
   timeOfDayMode,
+  comedicAnimationsEnabled = true,
   onClose,
   onChangeLanguage,
   onToggleMute,
@@ -74,6 +77,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeGraphicsQuality,
   onChangeWeatherMode,
   onChangeTimeOfDayMode,
+  onToggleComedicAnimations,
 }) => {
   if (!open) return null;
 
@@ -377,6 +381,48 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
           </div>
+
+          {onToggleComedicAnimations && (
+            <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-slate-900">
+                  {isAr
+                    ? 'الحركات الكوميدية وردود الفعل 3D'
+                    : isFr
+                    ? 'Animations Comiques 3D'
+                    : 'Comedic 3D Animations & Reactions'}
+                </p>
+                <p className="text-[11px] text-slate-600">
+                  {isAr
+                    ? 'الضربة الخفيفة عند الخسارة، صدمة الإفلاس، ورقصات الفوز (لا تؤثر على سرعة اللعب)'
+                    : isFr
+                    ? 'Animations drôles de perte, faillite et danses tunisiennes'
+                    : 'Playful head-tap on loss, bankruptcy shock, and Tunisian dances'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onToggleComedicAnimations}
+                className={`min-h-[38px] px-3.5 rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 ${
+                  comedicAnimationsEnabled
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-200 text-slate-700'
+                }`}
+              >
+                {comedicAnimationsEnabled
+                  ? isAr
+                    ? 'مفعّلة'
+                    : isFr
+                    ? 'Activé'
+                    : 'Enabled'
+                  : isAr
+                  ? 'معطّلة'
+                  : isFr
+                  ? 'Désactivé'
+                  : 'Off'}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

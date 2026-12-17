@@ -11,9 +11,47 @@ export type CharacterAnimState =
   | 'phone'
   | 'dance'
   | 'laugh'
-  | 'wave';
+  | 'wave'
+  | 'slap_loss'
+  | 'bankrupt_shock'
+  | 'tunisian_dance';
 
-export type EmoteId = 'dance' | 'laugh' | 'wave' | 'victory';
+export type EmoteId =
+  | 'dance'
+  | 'laugh'
+  | 'wave'
+  | 'victory'
+  | 'slap_loss'
+  | 'bankrupt_shock'
+  | 'tunisian_dance';
+
+export type StickerReactionKind = 'emoji' | 'sticker';
+
+export interface OnlineReactionPayload {
+  id: string;
+  fromClientId: string;
+  seatPlayerId: string;
+  senderName: string;
+  senderToken: TokenId;
+  kind: StickerReactionKind;
+  value: string;
+  label?: string;
+  targetPlayerId?: string;
+  targetName?: string;
+  animState?: CharacterAnimState;
+  createdAt: number;
+}
+
+export type MiniGameType = 'ludo' | 'mancala' | 'challenge';
+
+export interface MiniGameSyncEnvelope {
+  minigameType: MiniGameType;
+  roomCode?: string;
+  senderClientId?: string;
+  senderName?: string;
+  state: unknown;
+  updatedAt: number;
+}
 export type OutfitStyleId = 'classic' | 'jebba' | 'chechia_suit' | 'modern';
 export type PetCompanionId = 'none' | 'fennec_pet' | 'falcon_pet' | 'camel_pet';
 export type AccessoryId = 'none' | 'sunglasses' | 'lantern' | 'chechia';
@@ -731,4 +769,7 @@ export interface ActivityProgressStats {
   bestCamelScore: number;
   bestDriveScore: number;
   mancalaWins?: number;
+  ludoWins?: number;
+  challengeWins?: number;
+  miniGamePoints?: number;
 }

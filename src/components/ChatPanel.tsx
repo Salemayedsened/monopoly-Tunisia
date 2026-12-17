@@ -10,7 +10,15 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { COUNTRY_OPTIONS } from '../data/rewardsData';
-import { ChatMessage, CountryCode, Language, RoomPeer } from '../types/game';
+import { TUNISIAN_ANIMATED_STICKERS } from '../data/reactionsData';
+import {
+  CharacterAnimState,
+  ChatMessage,
+  CountryCode,
+  Language,
+  RoomPeer,
+  StickerReactionKind,
+} from '../types/game';
 import { TokenAvatar } from './TokenAvatar';
 
 interface ChatPanelProps {
@@ -33,9 +41,15 @@ interface ChatPanelProps {
   compact?: boolean;
   collapsible?: boolean;
   defaultCollapsed?: boolean;
+  onSendReaction?: (params: {
+    kind: StickerReactionKind;
+    value: string;
+    label?: string;
+    animState?: CharacterAnimState;
+  }) => void;
 }
 
-const QUICK_EMOJIS = ['😂', '❤️', '🔥', '👏', '🎲', '🤑'] as const;
+const QUICK_EMOJIS = ['😂', '🤣', '😭', '😎', '🔥', '❤️', '🤦‍♂️', '💸', '🇹🇳', '🍵'] as const;
 
 const COUNTRY_FLAG_MAP = new Map<CountryCode, string>(
   COUNTRY_OPTIONS.map((c) => [c.code, c.flag])
@@ -126,6 +140,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   compact = false,
   collapsible = false,
   defaultCollapsed = false,
+  onSendReaction,
 }) => {
   const [draft, setDraft] = useState('');
   const [recipientId, setRecipientId] = useState<string>('all');
@@ -272,29 +287,56 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         </button>
       ) : (
         <>
-          {/* Quick Emojis & Phrases Strip */}
-          <div className="px-3 py-1.5 border-b border-slate-100 bg-white flex items-center justify-between gap-2 overflow-x-auto">
-            <div className="flex items-center gap-1 shrink-0">
-              {QUICK_EMOJIS.map((emoji) => (
-                <button
-                  key={emoji}
-                  type="button"
-                  onClick={() => sendText(emoji)}
-                  className="w-7 h-7 rounded-lg bg-slate-50 hover:bg-amber-50 border border-slate-200/80 text-sm flex items-center justify-center transition-colors"
-                >
-                  {emoji}
-                </button>
-              ))}
+          {/* Quick Emojis & Tunisian Stickers Strip */}
+          <div className="px-3 py-1.5 border-b border-slate-100 bg-white space-y-1.5">
+            <div className="flex items-center justify-between gap-2 overflow-x-auto">
+              <div className="flex items-center gap-1 shrink-0">
+                {QUICK_EMOJIS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => {
+                      sendText(emoji);
+                      onSendReaction?.({ kind: 'emoji', value: emoji });
+                    }}
+                    className="w-7 h-7 rounded-lg bg-slate-50 hover:bg-amber-50 border border-slate-200/80 text-sm flex items-center justify-center transition-colors"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+              <div className="flex sm:hidden items-center gap-1 shrink-0">
+                {labels.quickPhrases.map((phrase) => (
+                  <button
+                    key={phrase}
+                    type="button"
+                    onClick={() => sendText(phrase)}
+                    className="px-2 py-1 rounded-md bg-slate-50 border border-slate-200 text-[10px] font-bold text-[#164E9F] whitespace-nowrap"
+                  >
+                    {phrase}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex sm:hidden items-center gap-1 shrink-0">
-              {labels.quickPhrases.map((phrase) => (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {TUNISIAN_ANIMATED_STICKERS.map((stk) => (
                 <button
-                  key={phrase}
+                  key={stk.id}
                   type="button"
-                  onClick={() => sendText(phrase)}
-                  className="px-2 py-1 rounded-md bg-slate-50 border border-slate-200 text-[10px] font-bold text-[#164E9F] whitespace-nowrap"
+                  onClick={() => {
+                    const msg = `${stk.emoji} ${stk.title[language]}`;
+                    sendText(msg);
+                    onSendReaction?.({
+                      kind: 'sticker',
+                      value: stk.id,
+                      label: stk.title[language],
+                      animState: stk.characterAnim,
+                    });
+                  }}
+                  className={`px-2 py-1 rounded-lg bg-gradient-to-r ${stk.bgClass} text-white text-[10px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap shrink-0 hover:opacity-95`}
                 >
-                  {phrase}
+                  <span>{stk.emoji}</span>
+                  <span>{stk.title[language]}</span>
                 </button>
               ))}
             </div>
@@ -455,7 +497,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
             <input
               type="text"
               value={draft}
-              maxLength={200}
+              maxLength={800}
               onChange={(e) => setDraft(e.target.value)}
               placeholder={labels.placeholder}
               className="flex-1 min-h-[38px] px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#164E9F]"

@@ -1,12 +1,12 @@
 import { MusicTrack, RegionId } from '../types/game';
 
 export const USER_BACKGROUND_MUSIC_URL =
-  '/assets/aistudio/vaitsez-trap-latino-trap-beat-635218_80040bb4.mp3';
+  '/assets/aistudio/viacheslavstarostin-trap-trap-beat-639216_e7d65c4d.mp3';
 
 export const USER_MAIN_TRACK: MusicTrack = {
   id: 'user_main_bgm',
-  title: 'Trap Latino Beat (Main Theme)',
-  artist: 'Vaitsez',
+  title: 'Monopoly Tunisia Main Beat',
+  artist: 'Viacheslav Starostin',
   album: 'Monopoly Tunisia OST',
   durationMs: 180000,
   coverColorA: '#164E9F',
